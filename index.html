@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音符对对碰</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f2fb;color:#211d42;font:16px/1.5 system-ui,sans-serif}main{max-width:690px;margin:auto;padding:40px 20px}header{display:flex;align-items:center;gap:16px;margin-bottom:23px}.logo{background:#5035d1;color:white;border-radius:18px;padding:8px 17px;font-size:32px}h1,p{margin:0}h1{font-size:29px}header p,small{color:#585574}button{cursor:pointer;font:inherit;color:inherit;border:1px solid #d9d6ec;background:white;border-radius:12px;padding:11px 15px}button:hover:not(:disabled){border-color:#5035d1;background:#f0ebff}button:focus-visible,summary:focus-visible{outline:3px solid #8064ff;outline-offset:3px}button:disabled{cursor:default}.modules{margin-bottom:12px}.toolbar,.stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.modules button[aria-pressed=true],.toolbar button[aria-pressed=true],#next{background:#5035d1;color:white;border-color:#5035d1}.stats{justify-content:space-between;padding:14px 2px}.card{background:white;border-radius:24px;overflow:hidden;box-shadow:0 12px 40px #32266f13}.prompt{text-align:center;background:#251952;color:white;padding:23px 12px}.symbol{font-size:64px;font-weight:800;line-height:1.15;margin:8px 0}.quiz{padding:20px}.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.choices button{font-size:22px;font-weight:700}.quiz .right{background:#dcf8e9;border-color:#258451;color:#145b37}.quiz .wrong{background:#ffe6e9;border-color:#b24856;color:#8a2436}.feedback{min-height:58px;padding:12px 0}.actions{display:flex;justify-content:space-between;gap:8px}details{margin-top:18px;padding:16px;background:#e7e4f9;border-radius:14px}summary{cursor:pointer;font-weight:650}table{width:100%;text-align:center;border-collapse:collapse;margin-top:10px}td,th{padding:6px 2px;border-bottom:1px solid #d7d0ef}small{display:block;margin-top:9px;font-size:14px}@media(max-width:420px){main{padding-top:22px}.toolbar button{padding:8px 10px}}
+.fretboard{padding:12px;background:#1c2531;color:#e4ebf7}
+.fretboard table{margin:0;table-layout:fixed;border-spacing:0;border-collapse:separate}
+.fretboard th{font-size:14px;font-weight:600;padding:4px;border:0}
+.fretboard th:first-child{width:4.2rem}
+.fretboard thead th{color:#c1cfdf}
+.fretboard td{height:39px;padding:0;position:relative;border:0;border-right:3px solid #a2b0c1;background:linear-gradient(#313d4b,#293442)}
+.fretboard td:first-of-type{border-right:5px solid #e0e7ee;background:#374657}
+.fretboard td::before{content:'';position:absolute;inset:50% 0 auto;height:var(--string-width);background:linear-gradient(#c0ccda,#72859b);transform:translateY(-50%)}
+.fretboard tr.dot td.inlay::after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;left:50%;top:100%;transform:translate(-50%,-50%);background:#a8b9ca;z-index:1}
+.fretboard .note{position:relative;z-index:2;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:16px;font-weight:800;color:#201708}
+.fretboard .anchor{background:#ffe7ae;border:2px solid #edb746}
+.fretboard .target{background:#edb746;border:2px solid #ffe4a1}
+.fretboard .legend{display:flex;justify-content:center;gap:18px;font-size:14px;color:#e4ebf7;margin-top:8px}
+.choices.chromatic{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices.chromatic button{font-size:16px;padding:10px 3px}
+.choices button[aria-pressed=true],.octave-buttons button[aria-pressed=true]{outline:2px solid #5035d1;outline-offset:-2px}
+#octaves{margin-top:14px}
+.octave-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.fretboard .note{width:34px;height:34px;font-size:13px}
+@media(max-width:420px){.choices.chromatic{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fret-scroll{overflow-x:auto;position:relative}
+.fretboard table{min-width:610px}
+.fretboard th:first-child{position:sticky;left:0;z-index:3;background:#1c2531}
+.fretboard tr.dot td.double-inlay::after{content:'';position:absolute;inset:auto 0 1px;height:7px;z-index:1;background:radial-gradient(circle at 35% 50%,#a8b9ca 3px,transparent 4px),radial-gradient(circle at 65% 50%,#a8b9ca 3px,transparent 4px)}
+.octave-buttons button{padding-inline:3px;font-size:14px}
+[hidden]{display:none!important}
+#octave-setting{display:inline-flex;align-items:center;gap:9px;margin-top:10px;padding:7px 12px;background:white;border:1px solid #d9d6ec;border-radius:999px;cursor:pointer}
+#test-octave{appearance:none;position:relative;margin:0;width:36px;height:22px;border-radius:99px;background:#76728a;cursor:pointer}
+#test-octave::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:white}
+#test-octave:checked{background:#5035d1}
+#test-octave:checked::after{transform:translateX(14px)}
+#test-octave:focus-visible{outline:2px solid #5035d1;outline-offset:3px}
+</style>
+<main>
+<header><span class="logo" aria-hidden="true">♫</span><div><h1>音符对对碰</h1><p>唱名 · 简谱 · 音名</p></div></header>
+<nav class="modules" aria-label="练习模块"><button id="solfege" aria-pressed="true">唱名与简谱</button> <button id="guitar" aria-pressed="false">吉他指板</button></nav>
+<nav class="toolbar" aria-label="练习模式"></nav>
+<nav class="toolbar" id="guitar-modes" aria-label="指板答题模式" hidden></nav>
+<label id="octave-setting" hidden><input id="test-octave" type="checkbox" role="switch">考八度</label>
+<div class="stats"><span>第 <b id="number">1</b> 题</span><span id="score">答对 0 / 0 · 连对 0</span></div>
+<section class="card" aria-label="当前题目">
+<div class="prompt"><p id="instruction"></p><div class="symbol" id="symbol"></div></div>
+<div id="board" class="fretboard" hidden></div>
+
+<div class="quiz"><div class="choices" aria-label="音名或唱名选项"></div><div id="octaves" hidden><p>选择八度</p><div class="octave-buttons"></div></div><p class="feedback" id="feedback" role="status"></p>
+<div class="actions"><div><button id="listen">播放题目音</button> <button id="skip">跳过</button></div><button id="next" hidden>下一题</button></div></div>
+</section>
+<details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
+<details><summary>查看对照表</summary><table><tbody id="reference"></tbody></table><small>本练习采用 C 大调（1 = C）。换调后，简谱数字对应的音名会随之变化。</small><small>吉他采用标准调弦。从 6 弦到 1 弦为 E–A–D–G–B–E。0 品是空弦，升降同音共用一个选项。</small></details>
+<details id="interval-hint" hidden>
+<summary>换弦和移品提示</summary>
+<small>按图上的方向看，1 弦在最上面，6 弦在最下面。</small>
+<table><thead><tr><th scope="col">保持同一品</th><th scope="col">大多数相邻弦</th><th scope="col">2 弦与 3 弦之间</th></tr></thead><tbody>
+<tr><th scope="row">往上一根弦</th><td>升 5 个半音（纯四度）</td><td>升 4 个半音（大三度）</td></tr>
+<tr><th scope="row">往下一根弦</th><td>降 5 个半音（纯四度）</td><td>降 4 个半音（大三度）</td></tr>
+</tbody></table>
+<small>品号每增加 1，升 1 个半音。每减少 1，降 1 个半音。换弦又移品时，把两段变化相加。</small>
+</details>
+</main>
+<script>
+const labels=['唱名','简谱','音名'];
+const notes=[['Do','Re','Mi','Fa','Sol','La','Si'],['1','2','3','4','5','6','7'],['C','D','E','F','G','A','B']];
+const pitches=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const tuning=[null,64,59,55,50,45,40];
+const frets=Array.from({length:13},(_,i)=>i);
+const strings=[1,2,3,4,5,6];
+const pitchOptions=['C','C♯ / D♭','D','D♯ / E♭','E','F','F♯ / G♭','G','G♯ / A♭','A','A♯ / B♭','B'];
+const guitarFormats=[
+  {label:'音名', names:pitchOptions},
+  {label:'唱名', names:['Do','Do♯ / Re♭','Re','Re♯ / Mi♭','Mi','Fa','Fa♯ / Sol♭','Sol','Sol♯ / La♭','La','La♯ / Si♭','Si']},
+  {label:'简谱', names:['1','♯1 / ♭2','2','♯2 / ♭3','3','4','♯4 / ♭5','5','♯5 / ♭6','6','♯6 / ♭7','7']}
+];
+let guitarFormat, guitarMode=-1;
+let guitar=false, testOctave=false, midi, previousTarget='', selectedPitch;
+const octaveOf=note=>Math.floor(note/12)-1;
+const octaveSuffix=note=>testOctave?octaveOf(note):'';
+
+const modes=[['混合练习',[0,1,2]],['唱名 ↔ 简谱',[0,1]],['简谱 ↔ 音名',[1,2]],['唱名 ↔ 音名',[0,2]]];
+const $=s=>document.querySelector(s);
+function shuffled(items){
+  const copy=[...items];
+  for(let i=copy.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [copy[i],copy[j]]=[copy[j],copy[i]];
+  }
+  return copy;
+}
+let audio, advanceTimer;
+function playNote(){
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if(!Audio)return;
+  audio ??= new Audio();
+  const noteMidi=midi;
+  audio.resume().then(()=>{
+    if(noteMidi!==midi)return;
+    const oscillator=audio.createOscillator();
+    const volume=audio.createGain();
+    const start=audio.currentTime;
+    oscillator.frequency.value=440*2**((noteMidi-69)/12);
+    volume.gain.setValueAtTime(0,start);
+    volume.gain.linearRampToValueAtTime(0.22,start+0.025);
+    volume.gain.exponentialRampToValueAtTime(0.001,start+0.48);
+    oscillator.connect(volume).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start+0.5);
+  }).catch(()=>{});
+}
+let mode=0, previous=-1, index, from, to, answered, total=0, correct=0, streak=0;
+function updateScore(){
+  $('#score').textContent='答对 '+correct+' / '+total+' · 连对 '+streak;
+}
+const missedNotes=new Map();
+const missedFrets=new Map();
+let reviewKey;
+function chooseQuestion(items,keyOf,missed){
+  const due=items.filter(item=>missed.get(keyOf(item))?.due<=total);
+  return shuffled(due.length?due:items)[0];
+}
+function newQuestion(withSound=true){
+  clearTimeout(advanceTimer);
+
+  let options, choices, title, symbol;
+  const board=$('#board');
+  board.hidden=!guitar;
+  if(guitar){
+    const positions=strings.flatMap(string=>frets.map(fret=>({string,fret,midi:tuning[string]+fret})));
+    const nearbyPairs=positions.flatMap(anchor=>positions.filter(target=>{
+      const stringDistance=Math.abs(anchor.string-target.string);
+      const fretDistance=Math.abs(anchor.fret-target.fret);
+      return stringDistance<=1 && fretDistance<=2 && (stringDistance+fretDistance)>0 &&
+        anchor.midi%12!==target.midi%12 && previousTarget!==target.string+'-'+target.fret;
+    }).map(target=>({anchor,target})));
+    const {anchor,target}=chooseQuestion(nearbyPairs,({target})=>target.string+'-'+target.fret,missedFrets);
+    previousTarget=target.string+'-'+target.fret;
+    reviewKey=previousTarget;
+    midi=target.midi;
+    index=midi%12;
+    guitarFormat=guitarFormats[guitarMode] ?? shuffled(guitarFormats)[0];
+    options=guitarFormat.names;
+    choices=options.map((_,i)=>i);
+    const known=options[anchor.midi%12].split(' / ')[0]+octaveSuffix(anchor.midi);
+    title=anchor.string+' 弦 '+anchor.fret+' 品是 '+known+'。请选择 '+target.string+' 弦 '+target.fret+' 品的'+guitarFormat.label+(testOctave?'和八度。':'。');
+    symbol=target.string+' 弦 · '+target.fret+' 品';
+    const cells=string=>frets.map(fret=>{
+      let marker='';
+      if(string===anchor.string && fret===anchor.fret)marker='<span class="note anchor" aria-label="已知音 '+known+'">'+known+'</span>';
+      if(string===target.string && fret===target.fret)marker='<span class="note target">?</span>';
+      const inlay=fret===12?' class="double-inlay"':[3,5,7,9].includes(fret)?' class="inlay"':'';
+      return '<td'+inlay+'>'+marker+'</td>';
+    }).join('');
+    board.innerHTML='<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看指板"><table aria-label="吉他指板"><thead><tr><th scope="col">弦 / 品</th>'+
+      frets.map(fret=>'<th scope="col">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
+      strings.map(string=>'<tr'+(string===3?' class="dot"':'')+' style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦'+
+        '</th>'+cells(string)+'</tr>').join('')+'</tbody></table></div><p class="legend"><span>浅色圆点 · 已知音</span><span>金色圆点 · 待猜音</span></p>';
+    const scroller=board.querySelector('.fret-scroll');
+    const cell=board.querySelector('.target').parentElement;
+    scroller.scrollLeft=Math.max(0,cell.offsetLeft-(scroller.clientWidth-cell.offsetWidth)/2);
+  }else{
+  [from,to]=shuffled(modes[mode][1]);
+  index=chooseQuestion(notes[0].map((_,i)=>i).filter(i=>i!==previous),i=>i,missedNotes);
+  reviewKey=index;
+  previous=index;
+  midi=[60,62,64,65,67,69,71][index];
+  options=notes[to];
+  choices=options.map((_,i)=>i);
+  title=labels[from]+'对应哪个'+labels[to]+'？';
+  symbol=notes[from][index];
+  }
+  answered=false;
+  $('#number').textContent=total+1;
+  $('#instruction').textContent=title;
+  $('#symbol').textContent=symbol;
+  $('#symbol').hidden=guitar;
+  $('#feedback').textContent='';
+  $('#next').hidden=true;
+  $('#skip').hidden=false;
+  selectedPitch=null;
+  $('#octaves').hidden=!(guitar && testOctave);
+  $('.choices').classList.toggle('chromatic',guitar);
+  $('.octave-buttons').replaceChildren(...(guitar && testOctave?[2,3,4,5]:[]).map(octave=>{
+    const button=document.createElement('button');
+    button.textContent='第 '+octave+' 八度';
+    button.dataset.octave=octave;
+    button.disabled=true;
+    button.onclick=()=>grade(selectedPitch,octave);
+    return button;
+  }));
+  $('.choices').replaceChildren(...(guitar?choices:shuffled(choices)).map(i=>{
+    const button=document.createElement('button');
+    button.textContent=options[i];
+    button.dataset.note=i;
+    if(guitar && testOctave){
+      button.setAttribute('aria-pressed','false');
+      button.onclick=()=>{
+        selectedPitch=i;
+        for(const choice of $('.choices').children)choice.setAttribute('aria-pressed',choice===button);
+        for(const octave of $('.octave-buttons').children)octave.disabled=false;
+      };
+    }else{
+      button.onclick=()=>grade(i);
+    }
+    return button;
+  }));
+  if(withSound)playNote();
+}
+function grade(choice,octave){
+  if(answered)return;
+  answered=true;
+  total++;
+  const right=choice===index && (!guitar || !testOctave || octave===octaveOf(midi));
+  const missed=guitar?missedFrets:missedNotes;
+  const review=missed.get(reviewKey);
+  if(right){
+    correct++;
+    streak++;
+    if(review?.remaining===1)missed.delete(reviewKey);
+    else if(review)missed.set(reviewKey,{remaining:review.remaining-1,due:total+2});
+  }else{
+    streak=0;
+    if(choice!==null)missed.set(reviewKey,{remaining:2,due:total+2});
+  }
+  updateScore();
+  for(const button of $('.choices').children){
+    const i=Number(button.dataset.note);
+    button.disabled=true;
+    if(i===index)button.classList.add('right');
+    else if(i===choice)button.classList.add('wrong');
+  }
+  if(guitar){
+    for(const button of $('.octave-buttons').children){
+      button.disabled=true;
+      if(Number(button.dataset.octave)===octaveOf(midi))button.classList.add('right');
+      else if(Number(button.dataset.octave)===octave)button.classList.add('wrong');
+    }
+    $('#board .target').textContent=guitarFormat.names[index].split(' / ')[0]+octaveSuffix(midi);
+  }
+  const relation=guitar?guitarFormat.names[index].split(' / ').map(name=>name+octaveSuffix(midi)).join(' / '):notes.map(group=>group[index]).join(' = ');
+  $('#feedback').textContent=(right?'答对了！':choice===null?'本题已跳过。':'再记一下。')+' '+relation;
+  $('#skip').hidden=true;
+  $('#next').hidden=false;
+  $('#next').focus();
+  if(right)advanceTimer=setTimeout(goNext,1000);
+}
+function selectModule(useGuitar){
+  if(guitar===useGuitar)return;
+  guitar=useGuitar;
+  $('#solfege').setAttribute('aria-pressed',!guitar);
+  $('#guitar').setAttribute('aria-pressed',guitar);
+  $('.toolbar').hidden=guitar;
+  $('#octave-setting').hidden=!guitar;
+  $('#guitar-modes').hidden=!guitar;
+  $('#reference').closest('details').hidden=guitar;
+  $('#scale-reference').hidden=!guitar;
+  $('#interval-hint').hidden=!guitar;
+  const missed=guitar?missedNotes:missedFrets;
+  for(const review of missed.values())review.due=Math.max(0,review.due-total);
+  total=correct=streak=0;
+  updateScore();
+  newQuestion();
+}
+$('#solfege').onclick=()=>selectModule(false);
+$('#guitar').onclick=()=>selectModule(true);
+['混合练习','字母音名','唱名','简谱'].forEach((label,i)=>{
+  const button=document.createElement('button');
+  const format=i-1;
+  button.textContent=label;
+  button.setAttribute('aria-pressed',format===guitarMode);
+  button.onclick=()=>{
+    if(format===guitarMode)return;
+    guitarMode=format;
+    for(const choice of $('#guitar-modes').children)choice.setAttribute('aria-pressed',choice===button);
+    newQuestion();
+  };
+  $('#guitar-modes').append(button);
+});
+$('#test-octave').onchange=()=>{
+  testOctave=$('#test-octave').checked;
+  newQuestion();
+};
+modes.forEach(([name],i)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.setAttribute('aria-pressed',i===mode);
+  button.onclick=()=>{
+    if(i===mode)return;
+    mode=i;
+    for(const child of $('.toolbar').children)child.setAttribute('aria-pressed',child===button);
+    newQuestion();
+  };
+  $('.toolbar').append(button);
+});
+const scale=['1','','2','','3','4','','5','','6','','7'];
+$('#scale-board').innerHTML='<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看 C 大调指板"><table aria-label="C 大调指板"><thead><tr><th scope="col">弦 / 品</th>'+
+  frets.map(fret=>'<th scope="col">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
+  strings.map(string=>'<tr style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
+    frets.map(fret=>{
+      const pitch=(tuning[string]+fret)%12;
+      return '<td>'+(scale[pitch]?'<span class="note anchor">'+pitches[pitch]+'·'+scale[pitch]+'</span>':'')+'</td>';
+    }).join('')+'</tr>').join('')+'</tbody></table></div>';
+$('#reference').innerHTML=labels.map((label,i)=>'<tr><th scope="row">'+label+'</th>'+notes[i].map((note,j)=>'<td>'+note+'</td>').join('')+'</tr>').join('');
+$('#skip').onclick=()=>grade(null);
+$('#listen').onclick=playNote;
+function goNext(){
+  newQuestion();
+  $('.choices button').focus();
+}
+$('#next').onclick=goNext;
+newQuestion(false);
+</script>
+</html>
