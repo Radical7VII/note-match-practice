@@ -283,15 +283,26 @@ small { display: block; margin: 8px 0; color: var(--muted); font-size: .875rem; 
   background: var(--surface);
 }
 details .fretboard { margin-bottom: 8px; }
-.fret-scroll { overflow-x: auto; position: relative; border-radius: 7px; }
+.fret-scroll { overflow-x: auto; position: relative; isolation: isolate; border-radius: 7px; }
 .fretboard table { width: 100%; min-width: 530px; table-layout: fixed; border-spacing: 0; text-align: center; }
 .fretboard th { padding: 3px 2px; color: var(--muted); font-size: .875rem; font-weight: 650; }
-.fretboard th:first-child { position: sticky; left: 0; z-index: 3; width: 3.05rem; background: var(--surface); }
+.fretboard th:first-child { position: sticky; left: 0; z-index: 4; width: 3.05rem; background: var(--surface); }
 .fretboard td { height: 33px; padding: 0; position: relative; border-right: 1px solid var(--fret-line); background: var(--board); }
 .fretboard td:first-of-type { border-right: 3px solid var(--fret-strong); background: var(--board-nut); }
 .fretboard td::before { content: ''; position: absolute; inset: 50% 0 auto; height: var(--string-width); background: var(--fret-line); transform: translateY(-50%); }
-.fretboard .dot .inlay::after { content: ''; position: absolute; top: 100%; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--fret-strong); transform: translate(-50%, -50%); }
-.fretboard .dot .double-inlay::after { content: ''; position: absolute; top: 100%; left: 36%; width: 5px; height: 5px; border-radius: 50%; background: var(--fret-strong); box-shadow: 9px 0 var(--fret-strong); transform: translateY(-50%); }
+.fretboard td.inlay::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fret-strong);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .fretboard .note { position: relative; z-index: 2; display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding-inline: 3px; border-radius: 99px; font-size: .8125rem; font-weight: 800; white-space: nowrap; }
 .fretboard .anchor { background: var(--known-fill); color: var(--known); border: 1px solid var(--known-line); }
 .fretboard .target { background: var(--accent); color: var(--accent-on); }
@@ -342,6 +353,7 @@ details .fretboard { margin-bottom: 8px; }
   .choices.chromatic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices button, .octave-buttons button { min-height: 46px; }
   .fretboard td { height: 29px; }
+  .fretboard .note { min-width: 22px; height: 22px; }
   body { padding-bottom: env(safe-area-inset-bottom); }
   .history-bests { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 18px; }
   .quiz { display: contents; }
@@ -502,12 +514,13 @@ function chooseQuestion(items,keyOf,missed){
 }
 const fretRange=fret=>fret<=6?'low':'high';
 function renderFretboard(label, marker, legend=''){
-  return '<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看指板"><table aria-label="'+label+'"><thead><tr><th scope="col">弦 / 品</th>'+
+  return '<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看'+label+'"><table aria-label="'+label+'"><thead><tr><th scope="col">弦 / 品</th>'+
     frets.map(fret=>'<th scope="col" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
-    strings.map(string=>'<tr'+(string===3?' class="dot"':'')+' style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
+    strings.map(string=>'<tr style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
       frets.map(fret=>{
-        const inlay=fret===12?' class="double-inlay"':[3,5,7,9].includes(fret)?' class="inlay"':'';
-        return '<td data-range="'+fretRange(fret)+'"'+inlay+'>'+marker(string,fret)+'</td>';
+        // Each inlay sits between this string and the one below it.
+        const inlay=fret===12?string===2 || string===4:string===3 && [3,5,7,9].includes(fret);
+        return '<td data-range="'+fretRange(fret)+'"'+(inlay?' class="inlay"':'')+'>'+marker(string,fret)+'</td>';
       }).join('')+'</tr>').join('')+'</tbody></table></div>'+legend;
 }
 function findQuestion(board){
@@ -794,13 +807,10 @@ modes.forEach(([name],i)=>{
   $('.toolbar').append(button);
 });
 const scale=['1','','2','','3','4','','5','','6','','7'];
-$('#scale-board').innerHTML='<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看 C 大调指板"><table aria-label="C 大调指板"><thead><tr><th scope="col">弦 / 品</th>'+
-  frets.map(fret=>'<th scope="col">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
-  strings.map(string=>'<tr style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
-    frets.map(fret=>{
-      const pitch=(tuning[string]+fret)%12;
-      return '<td>'+(scale[pitch]?'<span class="note anchor">'+pitches[pitch]+'·'+scale[pitch]+'</span>':'')+'</td>';
-    }).join('')+'</tr>').join('')+'</tbody></table></div>';
+$('#scale-board').innerHTML=renderFretboard('C 大调指板',(string,fret)=>{
+  const pitch=(tuning[string]+fret)%12;
+  return scale[pitch]?'<span class="note anchor">'+pitches[pitch]+'·'+scale[pitch]+'</span>':'';
+});
 $('#reference').innerHTML=labels.map((label,i)=>'<tr><th scope="row">'+label+'</th>'+notes[i].map((note,j)=>'<td>'+note+'</td>').join('')+'</tr>').join('');
 $('#skip').onclick=()=>grade(null);
 $('#listen').onclick=playNote;
