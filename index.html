@@ -276,6 +276,7 @@ details > table { width: 100%; border-collapse: collapse; margin-top: 5px; font-
 details > table :is(td, th) { padding: 6px 3px; border-bottom: 1px solid var(--line); }
 small { display: block; margin: 8px 0; color: var(--muted); font-size: .875rem; }
 .fretboard {
+  --fret-height: 33px;
   margin-bottom: 16px;
   padding: 7px 8px 5px;
   border: 1px solid var(--line);
@@ -287,7 +288,7 @@ details .fretboard { margin-bottom: 8px; }
 .fretboard table { width: 100%; min-width: 530px; table-layout: fixed; border-spacing: 0; text-align: center; }
 .fretboard th { padding: 3px 2px; color: var(--muted); font-size: .875rem; font-weight: 650; }
 .fretboard th:first-child { position: sticky; left: 0; z-index: 4; width: 3.05rem; background: var(--surface); }
-.fretboard td { height: 33px; padding: 0; position: relative; border-right: 1px solid var(--fret-line); background: var(--board); }
+.fretboard td { height: var(--fret-height); padding: 0; position: relative; border-right: 1px solid var(--fret-line); background: var(--board); }
 .fretboard td:first-of-type { border-right: 3px solid var(--fret-strong); background: var(--board-nut); }
 .fretboard td::before { content: ''; position: absolute; inset: 50% 0 auto; height: var(--string-width); background: var(--fret-line); transform: translateY(-50%); }
 .fretboard td.inlay::after {
@@ -307,21 +308,22 @@ details .fretboard { margin-bottom: 8px; }
 .fretboard .anchor { background: var(--known-fill); color: var(--known); border: 1px solid var(--known-line); }
 .fretboard .target { background: var(--accent); color: var(--accent-on); }
 .fretboard.find-board table { min-width: 620px; }
-.fretboard.find-board td { height: 40px; }
-.fret-pick {
+.fretboard.find-board { --fret-height: 40px; }
+.fret-key {
   position: relative;
   z-index: 2;
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 39px;
+  min-height: 0;
+  height: var(--fret-height);
   padding: 0;
   border: 2px solid transparent;
   border-radius: 7px;
   background: transparent;
 }
-.fret-pick:focus-visible { outline-offset: -3px; }
-.fret-pick[aria-disabled=true] { cursor: default; }
+.fret-key:focus-visible { outline-offset: -3px; }
+.fret-key:active { background: var(--accent-soft); }
 .fret-pick.found { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
 .fret-pick.missed { background: var(--incorrect-fill); color: var(--incorrect); }
 .fret-pick.revealed { color: var(--accent-text); background: var(--accent-soft); }
@@ -332,6 +334,7 @@ details .fretboard { margin-bottom: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--known-line); }
 .legend span:last-child::before { background: var(--accent); }
+#audio-error { flex-basis: 100%; color: var(--incorrect); font-size: .875rem; }
 @media (hover: hover) {
   button:where(:hover:not(:disabled)) { border-color: var(--hover-edge); background: var(--surface); }
   .choices button:hover:not(:disabled), .octave-buttons button:hover:not(:disabled) { border-color: var(--hover-edge); }
@@ -352,7 +355,7 @@ details .fretboard { margin-bottom: 8px; }
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choices.chromatic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices button, .octave-buttons button { min-height: 46px; }
-  .fretboard td { height: 29px; }
+  .fretboard { --fret-height: 29px; }
   .fretboard .note { min-width: 22px; height: 22px; }
   body { padding-bottom: env(safe-area-inset-bottom); }
   .history-bests { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 18px; }
@@ -361,7 +364,7 @@ details .fretboard { margin-bottom: 8px; }
   .fretboard.find-board table { min-width: 0; }
   .fretboard.find-board th:first-child { width: 2.2rem; }
   .fretboard.find-board th { font-size: .8125rem; }
-  .fretboard.find-board td, .fret-pick { min-height: 44px; height: 44px; }
+  .fretboard.find-board { --fret-height: 44px; }
   .find-board[data-range=low] :is(th,td)[data-range=high],
   .find-board[data-range=high] :is(th,td)[data-range=low] { display: none; }
   .find-ranges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
@@ -403,6 +406,7 @@ details .fretboard { margin-bottom: 8px; }
     <button id="skip">跳过</button>
     <button id="next" hidden>下一题</button>
   </div>
+  <p id="audio-error" role="status" hidden>吉他音频播放失败，请再试一次。</p>
 </div></div>
 </section>
 <section id="challenge-result" class="challenge-result" aria-labelledby="challenge-title" tabindex="-1" hidden>
@@ -477,25 +481,58 @@ function shuffled(items){
   }
   return copy;
 }
-let audio, advanceTimer;
-function playNote(){
-  const Audio = window.AudioContext || window.webkitAudioContext;
+let audio, guitarBytes, guitarBuffer, voice, audioRequest=0, questionString, advanceTimer;
+const sampleDuration=1.5;
+// Meta Open Sound's CC0 Nylon Guitar, Vel02Pick. Clips are tuned to A440 and ordered by string, then fret.
+function loadGuitarAudio(){
+  guitarBytes ??=fetch('./audio/nylon-guitar.mp3').then(response=>{
+    if(!response.ok)throw Error('Guitar samples could not be loaded');
+    return response.arrayBuffer();
+  }).catch(error=>{
+    guitarBytes=undefined;
+    throw error;
+  });
+  return guitarBytes;
+}
+async function playFret(string,fret){
+  const Audio=window.AudioContext || window.webkitAudioContext;
   if(!Audio)return;
-  audio ??= new Audio();
-  const noteMidi=midi;
-  audio.resume().then(()=>{
-    if(noteMidi!==midi)return;
-    const oscillator=audio.createOscillator();
-    const volume=audio.createGain();
-    const start=audio.currentTime;
-    oscillator.frequency.value=440*2**((noteMidi-69)/12);
-    volume.gain.setValueAtTime(0,start);
-    volume.gain.linearRampToValueAtTime(0.22,start+0.025);
-    volume.gain.exponentialRampToValueAtTime(0.001,start+0.48);
-    oscillator.connect(volume).connect(audio.destination);
-    oscillator.start(start);
-    oscillator.stop(start+0.5);
-  }).catch(()=>{});
+  const request=++audioRequest;
+  try{
+    audio ??= new Audio();
+    const ready=audio.state==='running'?Promise.resolve():audio.resume();
+    guitarBuffer ??=loadGuitarAudio().then(bytes=>audio.decodeAudioData(bytes.slice(0))).catch(error=>{
+      guitarBytes=undefined;
+      guitarBuffer=undefined;
+      throw error;
+    });
+    const [,samples]=await Promise.all([ready,guitarBuffer]);
+    if(request!==audioRequest)return;
+    const now=audio.currentTime;
+    if(voice){
+      voice.gain.gain.setTargetAtTime(0,now,0.008);
+      voice.source.stop(now+0.04);
+    }
+    const source=audio.createBufferSource();
+    const gain=audio.createGain();
+    source.buffer=samples;
+    source.connect(gain).connect(audio.destination);
+    voice={source,gain};
+    source.onended=()=>{
+      if(voice?.source===source)voice=undefined;
+      source.disconnect();
+      gain.disconnect();
+    };
+    const offset=((string-1)*frets.length+fret)*sampleDuration;
+    source.start(now,offset,sampleDuration);
+    $('#audio-error').hidden=true;
+  }catch{
+    if(request===audioRequest)$('#audio-error').hidden=false;
+  }
+}
+function playNote(){
+  const string=questionString ?? strings.find(candidate=>midi>=tuning[candidate] && midi-tuning[candidate]<frets.length);
+  if(string)playFret(string,midi-tuning[string]);
 }
 let mode=0, previous=-1, index, from, to, answered, total=0, correct=0, streak=0;
 const challengeSeconds=60;
@@ -513,14 +550,19 @@ function chooseQuestion(items,keyOf,missed){
   return shuffled(due.length?due:items)[0];
 }
 const fretRange=fret=>fret<=6?'low':'high';
-function renderFretboard(label, marker, legend=''){
+function renderFretboard(label, marker, {grading=false,legend=''}={}){
   return '<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看'+label+'"><table aria-label="'+label+'"><thead><tr><th scope="col">弦 / 品</th>'+
     frets.map(fret=>'<th scope="col" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
     strings.map(string=>'<tr style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
       frets.map(fret=>{
         // Each inlay sits between this string and the one below it.
         const inlay=fret===12?string===2 || string===4:string===3 && [3,5,7,9].includes(fret);
-        return '<td data-range="'+fretRange(fret)+'"'+(inlay?' class="inlay"':'')+'>'+marker(string,fret)+'</td>';
+        const {symbol='',text=''}=marker?.(string,fret) ?? {};
+        const address=string+' 弦 '+fret+' 品';
+        const tabIndex=string===1 && fret===0?0:-1;
+        return '<td data-range="'+fretRange(fret)+'"'+(inlay?' class="inlay"':'')+'>'+
+          '<button type="button" class="fret-key'+(grading?' fret-pick':'')+'" data-string="'+string+'" data-fret="'+fret+
+          '" tabindex="'+tabIndex+'" aria-label="'+address+(text?'，'+text:'')+'">'+symbol+'</button></td>';
       }).join('')+'</tr>').join('')+'</tbody></table></div>'+legend;
 }
 function findQuestion(board){
@@ -534,13 +576,11 @@ function findQuestion(board){
   foundFretCount=0;
   findMistake=false;
   board.dataset.range='low';
-  board.innerHTML=renderFretboard('同音异弦指板',(string,fret)=>
-    '<button type="button" class="fret-pick" data-string="'+string+'" data-fret="'+fret+'" tabindex="'+(string===1 && fret===0?0:-1)+
-    '" aria-label="'+string+' 弦 '+fret+' 品"></button>',
+  board.innerHTML=renderFretboard('同音异弦指板',null,{grading:true,legend:
     '<div class="find-ranges" role="group" aria-label="切换品位范围">'+
     '<button type="button" data-find-range="low" aria-pressed="true">0–6 品</button>'+
     '<button type="button" data-find-range="high" aria-pressed="false">7–12 品</button></div>'+
-    '<p class="find-status" id="find-status" role="status">'+findProgress()+'</p>');
+    '<p class="find-status" id="find-status" role="status">'+findProgress()+'</p>'});
   return '找出 0–12 品内所有的 '+pitchOptions[index];
 }
 function findProgress(){
@@ -551,10 +591,8 @@ function markFret(button, state, symbol, description){
   button.textContent=symbol;
   button.setAttribute('aria-label',button.getAttribute('aria-label')+'，'+description);
 }
-function pickFret(button){
-  if(answered || !questionIsActive() || button.getAttribute('aria-disabled')==='true')return;
-  const string=Number(button.dataset.string);
-  const fret=Number(button.dataset.fret);
+function pickFret(button,string,fret){
+  if(answered || !questionIsActive() || 'graded' in button.dataset)return;
   const remaining=remainingFrets.get(string);
   if(!remaining.delete(fret)){
     findMistake=true;
@@ -563,11 +601,11 @@ function pickFret(button){
     return;
   }
   foundFretCount++;
-  button.setAttribute('aria-disabled','true');
+  button.dataset.graded='';
   if(!remaining.size){
     const row=button.closest('tr');
     row.dataset.found='';
-    for(const choice of row.querySelectorAll('button'))choice.setAttribute('aria-disabled','true');
+    for(const choice of row.querySelectorAll('button'))choice.dataset.graded='';
   }
   markFret(button,'found','✓',pitches[index]);
   $('#find-status').textContent=findProgress();
@@ -579,6 +617,7 @@ function pickFret(button){
 }
 function newQuestion(withSound=true){
   clearTimeout(advanceTimer);
+  questionString=undefined;
 
   let options, choices, title, symbol;
   const board=$('#board');
@@ -601,6 +640,7 @@ function newQuestion(withSound=true){
     previousTarget=target.string+'-'+target.fret;
     reviewKey=previousTarget;
     midi=target.midi;
+    questionString=target.string;
     index=midi%12;
     guitarFormat=guitarFormats[guitarMode] ?? shuffled(guitarFormats)[0];
     options=guitarFormat.names;
@@ -609,12 +649,11 @@ function newQuestion(withSound=true){
     title=anchor.string+' 弦 '+anchor.fret+' 品是 '+known+'。请选择 '+target.string+' 弦 '+target.fret+' 品的'+guitarFormat.label+(testOctave?'和八度。':'。');
     symbol=target.string+' 弦 · '+target.fret+' 品';
     board.innerHTML=renderFretboard('吉他指板',(string,fret)=>{
-      if(string===anchor.string && fret===anchor.fret)return '<span class="note anchor" aria-label="已知音 '+known+'">'+known+'</span>';
-      if(string===target.string && fret===target.fret)return '<span class="note target">?</span>';
-      return '';
-    },'<p class="legend"><span>已知音</span><span>待猜音</span></p>');
+      if(string===anchor.string && fret===anchor.fret)return {symbol:'<span class="note anchor">'+known+'</span>',text:'已知音 '+known};
+      if(string===target.string && fret===target.fret)return {symbol:'<span class="note target">?</span>',text:'待猜音'};
+    },{legend:'<p class="legend"><span>已知音</span><span>待猜音</span></p>'});
     const scroller=board.querySelector('.fret-scroll');
-    const cell=board.querySelector('.target').parentElement;
+    const cell=board.querySelector('.target').closest('td');
     scroller.scrollLeft=Math.max(0,cell.offsetLeft-(scroller.clientWidth-cell.offsetWidth)/2);
   }else{
   [from,to]=shuffled(modes[mode][1]);
@@ -700,7 +739,7 @@ function grade(choice,octave){
   const skipped=choice===null;
   if(isFindMode()){
     for(const button of $('#board').querySelectorAll('.fret-pick')){
-      button.setAttribute('aria-disabled','true');
+      button.dataset.graded='';
       if(remainingFrets.get(Number(button.dataset.string)).has(Number(button.dataset.fret))){
         markFret(button,'revealed',pitches[index],pitches[index]);
       }
@@ -724,7 +763,10 @@ function grade(choice,octave){
       if(Number(button.dataset.octave)===octaveOf(midi))button.classList.add('right');
       else if(Number(button.dataset.octave)===octave)button.classList.add('wrong');
     }
-    $('#board .target').textContent=guitarFormat.names[index].split(' / ')[0]+octaveSuffix(midi);
+    const marker=$('#board .target');
+    marker.textContent=guitarFormat.names[index].split(' / ')[0]+octaveSuffix(midi);
+    const fretButton=marker.closest('button');
+    fretButton.setAttribute('aria-label',fretButton.getAttribute('aria-label').replace('待猜音',marker.textContent));
   }
   const relation=guitar?guitarFormat.names[index].split(' / ').map(name=>name+octaveSuffix(midi)).join(' / '):notes.map(group=>group[index]).join(' = ');
   finishAnswer(right,skipped,(right?'答对了！':skipped?'本题已跳过。':'再记一下。')+' '+relation);
@@ -809,7 +851,7 @@ modes.forEach(([name],i)=>{
 const scale=['1','','2','','3','4','','5','','6','','7'];
 $('#scale-board').innerHTML=renderFretboard('C 大调指板',(string,fret)=>{
   const pitch=(tuning[string]+fret)%12;
-  return scale[pitch]?'<span class="note anchor">'+pitches[pitch]+'·'+scale[pitch]+'</span>':'';
+  if(scale[pitch])return {symbol:'<span class="note anchor">'+pitches[pitch]+'·'+scale[pitch]+'</span>',text:pitches[pitch]+'，第 '+scale[pitch]+' 级'};
 });
 $('#reference').innerHTML=labels.map((label,i)=>'<tr><th scope="row">'+label+'</th>'+notes[i].map((note,j)=>'<td>'+note+'</td>').join('')+'</tr>').join('');
 $('#skip').onclick=()=>grade(null);
@@ -824,28 +866,34 @@ function setFindRange(range){
     board.querySelector('td[data-range="'+range+'"] .fret-pick').tabIndex=0;
   }
 }
-board.addEventListener('click',event=>{
-  const button=event.target.closest('.fret-pick');
-  if(button)pickFret(button);
+$('#practice-view').addEventListener('click',event=>{
+  const button=event.target.closest('.fret-key');
+  if(button){
+    const string=Number(button.dataset.string);
+    const fret=Number(button.dataset.fret);
+    playFret(string,fret);
+    if(button.classList.contains('fret-pick'))pickFret(button,string,fret);
+  }
   const range=event.target.closest('[data-find-range]');
   if(range)setFindRange(range.dataset.findRange);
 });
-board.addEventListener('focusin',event=>{
-  if(!event.target.matches('.fret-pick'))return;
-  const previous=board.querySelector('.fret-pick[tabindex="0"]');
+$('#practice-view').addEventListener('focusin',event=>{
+  if(!event.target.matches('.fret-key'))return;
+  const previous=event.target.closest('.fretboard').querySelector('.fret-key[tabindex="0"]');
   if(previous)previous.tabIndex=-1;
   event.target.tabIndex=0;
 });
-board.addEventListener('keydown',event=>{
-  if(!event.target.matches('.fret-pick'))return;
+$('#practice-view').addEventListener('keydown',event=>{
+  if(!event.target.matches('.fret-key'))return;
   const direction={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key];
   if(!direction)return;
   event.preventDefault();
   const string=Number(event.target.dataset.string)+direction[0];
   const fret=Number(event.target.dataset.fret)+direction[1];
-  const next=board.querySelector('.fret-pick[data-string="'+string+'"][data-fret="'+fret+'"]');
+  const fretboard=event.target.closest('.fretboard');
+  const next=fretboard.querySelector('.fret-key[data-string="'+string+'"][data-fret="'+fret+'"]');
   if(!next)return;
-  if(board.querySelector('.find-ranges').offsetWidth && fretRange(fret)!==board.dataset.range)setFindRange(fretRange(fret));
+  if(fretboard.querySelector('.find-ranges')?.offsetWidth && fretRange(fret)!==board.dataset.range)setFindRange(fretRange(fret));
   next.focus();
 });
 function lockModes(locked){
@@ -1113,6 +1161,7 @@ window.addEventListener('storage',event=>{
   renderTheme();
 });
 renderTheme();
+loadGuitarAudio().catch(()=>{});
 syncModule(false);
 </script>
 </html>
