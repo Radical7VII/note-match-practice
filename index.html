@@ -4,53 +4,230 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>音符对对碰</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f1f2fb;color:#211d42;font:16px/1.5 system-ui,sans-serif}main{max-width:690px;margin:auto;padding:40px 20px}header{display:flex;align-items:center;gap:16px;margin-bottom:23px}.logo{background:#5035d1;color:white;border-radius:18px;padding:8px 17px;font-size:32px}h1,p{margin:0}h1{font-size:29px}header p,small{color:#585574}button{cursor:pointer;font:inherit;color:inherit;border:1px solid #d9d6ec;background:white;border-radius:12px;padding:11px 15px}button:hover:not(:disabled){border-color:#5035d1;background:#f0ebff}button:focus-visible,summary:focus-visible{outline:3px solid #8064ff;outline-offset:3px}button:disabled{cursor:default}.modules{margin-bottom:12px}.toolbar,.stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.modules button[aria-pressed=true],.toolbar button[aria-pressed=true],#next{background:#5035d1;color:white;border-color:#5035d1}.stats{justify-content:space-between;padding:14px 2px}.card{background:white;border-radius:24px;overflow:hidden;box-shadow:0 12px 40px #32266f13}.prompt{text-align:center;background:#251952;color:white;padding:23px 12px}.symbol{font-size:64px;font-weight:800;line-height:1.15;margin:8px 0}.quiz{padding:20px}.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.choices button{font-size:22px;font-weight:700}.quiz .right{background:#dcf8e9;border-color:#258451;color:#145b37}.quiz .wrong{background:#ffe6e9;border-color:#b24856;color:#8a2436}.feedback{min-height:58px;padding:12px 0}.actions{display:flex;justify-content:space-between;gap:8px}details{margin-top:18px;padding:16px;background:#e7e4f9;border-radius:14px}summary{cursor:pointer;font-weight:650}table{width:100%;text-align:center;border-collapse:collapse;margin-top:10px}td,th{padding:6px 2px;border-bottom:1px solid #d7d0ef}small{display:block;margin-top:9px;font-size:14px}@media(max-width:420px){main{padding-top:22px}.toolbar button{padding:8px 10px}}
-.fretboard{padding:12px;background:#1c2531;color:#e4ebf7}
-.fretboard table{margin:0;table-layout:fixed;border-spacing:0;border-collapse:separate}
-.fretboard th{font-size:14px;font-weight:600;padding:4px;border:0}
-.fretboard th:first-child{width:4.2rem}
-.fretboard thead th{color:#c1cfdf}
-.fretboard td{height:39px;padding:0;position:relative;border:0;border-right:3px solid #a2b0c1;background:linear-gradient(#313d4b,#293442)}
-.fretboard td:first-of-type{border-right:5px solid #e0e7ee;background:#374657}
-.fretboard td::before{content:'';position:absolute;inset:50% 0 auto;height:var(--string-width);background:linear-gradient(#c0ccda,#72859b);transform:translateY(-50%)}
-.fretboard tr.dot td.inlay::after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;left:50%;top:100%;transform:translate(-50%,-50%);background:#a8b9ca;z-index:1}
-.fretboard .note{position:relative;z-index:2;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:16px;font-weight:800;color:#201708}
-.fretboard .anchor{background:#ffe7ae;border:2px solid #edb746}
-.fretboard .target{background:#edb746;border:2px solid #ffe4a1}
-.fretboard .legend{display:flex;justify-content:center;gap:18px;font-size:14px;color:#e4ebf7;margin-top:8px}
-.choices.chromatic{grid-template-columns:repeat(3,minmax(0,1fr))}
-.choices.chromatic button{font-size:16px;padding:10px 3px}
-.choices button[aria-pressed=true],.octave-buttons button[aria-pressed=true]{outline:2px solid #5035d1;outline-offset:-2px}
-#octaves{margin-top:14px}
-.octave-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
-.fretboard .note{width:34px;height:34px;font-size:13px}
-@media(max-width:420px){.choices.chromatic{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.fret-scroll{overflow-x:auto;position:relative}
-.fretboard table{min-width:610px}
-.fretboard th:first-child{position:sticky;left:0;z-index:3;background:#1c2531}
-.fretboard tr.dot td.double-inlay::after{content:'';position:absolute;inset:auto 0 1px;height:7px;z-index:1;background:radial-gradient(circle at 35% 50%,#a8b9ca 3px,transparent 4px),radial-gradient(circle at 65% 50%,#a8b9ca 3px,transparent 4px)}
-.octave-buttons button{padding-inline:3px;font-size:14px}
-[hidden]{display:none!important}
-#octave-setting{display:inline-flex;align-items:center;gap:9px;margin-top:10px;padding:7px 12px;background:white;border:1px solid #d9d6ec;border-radius:999px;cursor:pointer}
-#test-octave{appearance:none;position:relative;margin:0;width:36px;height:22px;border-radius:99px;background:#76728a;cursor:pointer}
-#test-octave::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:white}
-#test-octave:checked{background:#5035d1}
-#test-octave:checked::after{transform:translateX(14px)}
-#test-octave:focus-visible{outline:2px solid #5035d1;outline-offset:3px}
+:root {
+  color-scheme: light;
+  --ink: #20302b;
+  --muted: #52645d;
+  --line: #dce6e0;
+  --surface: #f3f7f4;
+  --accent: #12664e;
+  --accent-dark: #0c4b39;
+  --accent-soft: #e6f4ed;
+  --correct: #17613e;
+  --incorrect: #9c3c2c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, -apple-system, sans-serif;
+}
+h1, h2, p { margin: 0; }
+[hidden] { display: none !important; }
+.shell { width: min(100% - 40px, 43rem); margin-inline: auto; }
+.masthead { border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 66px; }
+.logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 800;
+}
+h1 { font-size: 1.125rem; font-weight: 780; }
+main { padding-block: 30px 44px; }
+button {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 680;
+  min-height: 44px;
+  padding: 8px 13px;
+}
+button:focus-visible, summary:focus-visible, input:focus-visible, .fret-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+button:disabled { cursor: default; }
+.modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 15px;
+}
+.modules button { border-color: transparent; background: transparent; color: var(--muted); }
+.modules button[aria-pressed=true] {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--accent);
+  box-shadow: 0 1px 1px #20302b0e;
+}
+.settings { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-top: 10px; }
+.toolbar { display: flex; gap: 4px; flex-wrap: wrap; }
+.toolbar button {
+  padding: 5px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  white-space: nowrap;
+}
+.toolbar button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-dark); }
+#octave-setting { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: .875rem; cursor: pointer; }
+#test-octave {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 99px;
+  background: #75867e;
+  cursor: pointer;
+}
+#test-octave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+#test-octave:checked { background: var(--accent); }
+#test-octave:checked::after { transform: translateX(14px); }
+.stats { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 22px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.stats > span:first-child { color: var(--ink); font-weight: 720; }
+.accuracy { height: 6px; margin-top: 8px; background: var(--surface); border-radius: 9px; overflow: hidden; }
+.accuracy > span { display: block; width: 0; height: 100%; background: #359373; border-radius: inherit; }
+.prompt { padding: 25px 0 19px; text-align: center; }
+#instruction { font-size: clamp(1.125rem, 3vw, 1.4rem); line-height: 1.45; font-weight: 740; text-wrap: balance; }
+.symbol {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  min-width: 95px;
+  min-height: 82px;
+  margin: 15px auto 0;
+  padding-inline: 14px;
+  border: 1px solid #d5eade;
+  border-radius: 19px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: clamp(2.4rem, 8vw, 3.35rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.choices, .octave-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.choices button, .octave-buttons button {
+  min-height: 49px;
+  padding-inline: 4px;
+  border-bottom-width: 3px;
+  font-size: 1.125rem;
+}
+.choices.chromatic button, .octave-buttons button { font-size: .9375rem; }
+.choices button:active:not(:disabled), .octave-buttons button:active:not(:disabled) { transform: translateY(1px); }
+.choices button[aria-pressed=true] { border-color: #85bba6; background: var(--accent-soft); color: var(--accent-dark); }
+.quiz button.right { border-color: #90c5a5; background: #e8f6ed; color: var(--correct); }
+.quiz button.wrong { border-color: #e0a393; background: #fdf0eb; color: var(--incorrect); }
+#octaves { margin-top: 14px; }
+#octaves p { margin-bottom: 6px; color: var(--muted); font-size: .875rem; font-weight: 680; }
+.octave-buttons button:disabled:not(.right, .wrong) { color: #697a72; background: var(--surface); }
+.quiz-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 66px;
+  margin-top: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.feedback { flex: 1 1 auto; color: var(--muted); font-weight: 720; }
+.feedback:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.feedback[data-result=correct] { color: var(--correct); }
+.feedback[data-result=incorrect] { color: var(--incorrect); }
+.actions { display: flex; flex: 1 0 auto; align-items: center; justify-content: space-between; gap: 8px; }
+.quiz-footer:has(.feedback:not(:empty)) .actions { flex-grow: 0; margin-left: auto; }
+.actions button { font-size: .875rem; white-space: nowrap; }
+#listen { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); }
+#listen svg { width: 17px; height: 17px; }
+#skip { border-color: transparent; color: var(--muted); }
+#next { margin-left: auto; border-color: var(--accent); background: var(--accent); color: #fff; }
+details { border-top: 1px solid var(--line); padding: 6px 0; }
+details:last-child { border-bottom: 1px solid var(--line); }
+summary { padding: 8px 0; cursor: pointer; color: var(--muted); font-size: .9375rem; font-weight: 690; }
+details > table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: .875rem; text-align: center; }
+details > table :is(td, th) { padding: 6px 3px; border-bottom: 1px solid var(--line); }
+small { display: block; margin: 8px 0; color: var(--muted); font-size: .875rem; }
+.fretboard {
+  margin-bottom: 16px;
+  padding: 7px 8px 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+details .fretboard { margin-bottom: 8px; }
+.fret-scroll { overflow-x: auto; position: relative; border-radius: 7px; }
+.fretboard table { width: 100%; min-width: 530px; table-layout: fixed; border-spacing: 0; text-align: center; }
+.fretboard th { padding: 3px 2px; color: var(--muted); font-size: .875rem; font-weight: 650; }
+.fretboard th:first-child { position: sticky; left: 0; z-index: 3; width: 3.05rem; background: var(--surface); }
+.fretboard td { height: 33px; padding: 0; position: relative; border-right: 1px solid #bdcbc3; background: #fcfdfc; }
+.fretboard td:first-of-type { border-right: 3px solid #95a99e; background: #edf3ef; }
+.fretboard td::before { content: ''; position: absolute; inset: 50% 0 auto; height: var(--string-width); background: #bac9c1; transform: translateY(-50%); }
+.fretboard .dot .inlay::after { content: ''; position: absolute; top: 100%; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: #859a8e; transform: translate(-50%, -50%); }
+.fretboard .dot .double-inlay::after { content: ''; position: absolute; top: 100%; left: 36%; width: 5px; height: 5px; border-radius: 50%; background: #859a8e; box-shadow: 9px 0 #859a8e; transform: translateY(-50%); }
+.fretboard .note { position: relative; z-index: 2; display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding-inline: 3px; border-radius: 99px; font-size: .8125rem; font-weight: 800; white-space: nowrap; }
+.fretboard .anchor { background: #e0eeff; color: #294e79; border: 1px solid #a9c4e0; }
+.fretboard .target { background: var(--accent); color: #fff; }
+.legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 15px; padding-block: 5px; color: var(--muted); font-size: .875rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend span::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #a9c4e0; }
+.legend span:last-child::before { background: var(--accent); }
+@media (hover: hover) {
+  button:where(:hover:not(:disabled)) { border-color: #9ab8aa; background: var(--surface); }
+  #next:hover { background: var(--accent-dark); }
+}
+@media (max-width: 520px) {
+  .shell { width: calc(100% - 28px); }
+  .brand { min-height: 55px; }
+  main { padding-top: 18px; }
+  .settings { gap: 0 8px; }
+  .toolbar { gap: 1px; }
+  .toolbar button { padding-inline: 6px; }
+  .stats { margin-top: 15px; }
+  .prompt { padding: 19px 0 15px; }
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices.chromatic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choices button, .octave-buttons button { min-height: 46px; }
+  .fretboard td { height: 29px; }
+}
 </style>
-<main>
-<header><span class="logo" aria-hidden="true">♫</span><div><h1>音符对对碰</h1><p>唱名 · 简谱 · 音名</p></div></header>
+<header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1></div></header>
+<main class="shell">
 <nav class="modules" aria-label="练习模块"><button id="solfege" aria-pressed="true">唱名与简谱</button> <button id="guitar" aria-pressed="false">吉他指板</button></nav>
+<div class="settings">
 <nav class="toolbar" aria-label="练习模式"></nav>
 <nav class="toolbar" id="guitar-modes" aria-label="指板答题模式" hidden></nav>
 <label id="octave-setting" hidden><input id="test-octave" type="checkbox" role="switch">考八度</label>
+</div>
 <div class="stats"><span>第 <b id="number">1</b> 题</span><span id="score">答对 0 / 0 · 连对 0</span></div>
-<section class="card" aria-label="当前题目">
-<div class="prompt"><p id="instruction"></p><div class="symbol" id="symbol"></div></div>
+<div class="accuracy" aria-hidden="true"><span id="accuracy-fill"></span></div>
+<section aria-label="当前题目">
+<div class="prompt"><h2 id="instruction"></h2><div class="symbol" id="symbol"></div></div>
 <div id="board" class="fretboard" hidden></div>
 
-<div class="quiz"><div class="choices" aria-label="音名或唱名选项"></div><div id="octaves" hidden><p>选择八度</p><div class="octave-buttons"></div></div><p class="feedback" id="feedback" role="status"></p>
-<div class="actions"><div><button id="listen">播放题目音</button> <button id="skip">跳过</button></div><button id="next" hidden>下一题</button></div></div>
+<div class="quiz"><div class="choices" aria-label="音名或唱名选项"></div><div id="octaves" hidden><p>选择八度</p><div class="octave-buttons"></div></div>
+<div class="quiz-footer">
+  <p class="feedback" id="feedback" role="status"></p>
+  <div class="actions">
+    <button id="listen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4.2 4.2 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg>播放题目音</button>
+    <button id="skip">跳过</button>
+    <button id="next" hidden>下一题</button>
+  </div>
+</div></div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
 <details><summary>查看对照表</summary><table><tbody id="reference"></tbody></table><small>本练习采用 C 大调（1 = C）。换调后，简谱数字对应的音名会随之变化。</small><small>吉他采用标准调弦。从 6 弦到 1 弦为 E–A–D–G–B–E。0 品是空弦，升降同音共用一个选项。</small></details>
@@ -115,6 +292,7 @@ function playNote(){
 let mode=0, previous=-1, index, from, to, answered, total=0, correct=0, streak=0;
 function updateScore(){
   $('#score').textContent='答对 '+correct+' / '+total+' · 连对 '+streak;
+  $('#accuracy-fill').style.width=(total ? correct/total*100 : 0)+'%';
 }
 const missedNotes=new Map();
 const missedFrets=new Map();
@@ -158,7 +336,7 @@ function newQuestion(withSound=true){
     board.innerHTML='<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看指板"><table aria-label="吉他指板"><thead><tr><th scope="col">弦 / 品</th>'+
       frets.map(fret=>'<th scope="col">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
       strings.map(string=>'<tr'+(string===3?' class="dot"':'')+' style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦'+
-        '</th>'+cells(string)+'</tr>').join('')+'</tbody></table></div><p class="legend"><span>浅色圆点 · 已知音</span><span>金色圆点 · 待猜音</span></p>';
+        '</th>'+cells(string)+'</tr>').join('')+'</tbody></table></div><p class="legend"><span>已知音</span><span>待猜音</span></p>';
     const scroller=board.querySelector('.fret-scroll');
     const cell=board.querySelector('.target').parentElement;
     scroller.scrollLeft=Math.max(0,cell.offsetLeft-(scroller.clientWidth-cell.offsetWidth)/2);
@@ -242,6 +420,7 @@ function grade(choice,octave){
     $('#board .target').textContent=guitarFormat.names[index].split(' / ')[0]+octaveSuffix(midi);
   }
   const relation=guitar?guitarFormat.names[index].split(' / ').map(name=>name+octaveSuffix(midi)).join(' / '):notes.map(group=>group[index]).join(' = ');
+  $('#feedback').dataset.result=right?'correct':choice===null?'skipped':'incorrect';
   $('#feedback').textContent=(right?'答对了！':choice===null?'本题已跳过。':'再记一下。')+' '+relation;
   $('#skip').hidden=true;
   $('#next').hidden=false;
