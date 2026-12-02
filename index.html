@@ -150,7 +150,8 @@ button:disabled { cursor: default; }
   box-shadow: 0 2px var(--edge);
 }
 .modules a[aria-disabled=true] { cursor: default; }
-.settings { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-top: 10px; }
+.practice-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 12px; }
+.settings { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .toolbar { display: flex; gap: 4px; flex-wrap: wrap; }
 .toolbar button {
   padding: 5px 10px;
@@ -175,12 +176,12 @@ button:disabled { cursor: default; }
 #test-octave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--switch-knob); }
 #test-octave:checked { background: var(--accent); }
 #test-octave:checked::after { transform: translateX(14px); }
-.stats { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 22px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; margin-top: 22px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .stats > span:first-child { color: var(--ink); font-weight: 720; }
+.stats { scroll-margin-top: 10px; }
 .accuracy { height: 9px; margin-top: 8px; background: var(--surface); border-radius: 9px; overflow: hidden; }
 .accuracy > span { display: block; width: 0; height: 100%; background: var(--accent); border-radius: inherit; }
-.challenge-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-#challenge { color: var(--accent-text); background: var(--accent-soft); font-size: .875rem; }
+.challenge-action { color: var(--accent-text); background: var(--accent-soft); font-size: .875rem; }
 #challenge-clock { color: var(--accent-text); font-weight: 800; font-variant-numeric: tabular-nums; }
 #challenge-clock.ending { color: var(--incorrect); }
 .challenge-result { margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -326,6 +327,7 @@ details .fretboard { margin-bottom: 8px; }
   #next:hover { background: var(--accent-hover); }
 }
 @media (max-width: 520px) {
+  :root { scroll-padding-bottom: 76px; }
   .shell { width: calc(100% - 28px); }
   .brand { min-height: 55px; }
   .brand h1 { font-size: 1.0625rem; }
@@ -363,22 +365,25 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#fretboard" data-module="guitar">吉他指板</a>
   <a href="#same-note" data-module="find">同音异弦</a>
 </nav>
-<div class="settings">
-<nav class="toolbar" aria-label="练习模式"></nav>
-<nav class="toolbar" id="guitar-modes" aria-label="指板答题模式" hidden></nav>
-<label id="octave-setting" hidden><input id="test-octave" type="checkbox" role="switch">考八度</label>
-</div>
-<div class="challenge-controls">
-  <button id="challenge" type="button">60 秒挑战</button>
+<div class="stats">
+  <span>第 <b id="number">1</b> 题</span>
   <span id="challenge-clock" role="timer" hidden></span>
+  <span id="score">答对 0 / 0 · 连对 0</span>
 </div>
-<div class="stats"><span>第 <b id="number">1</b> 题</span><span id="score">答对 0 / 0 · 连对 0</span></div>
 <div class="accuracy" aria-hidden="true"><span id="accuracy-fill"></span></div>
 <section id="question" aria-label="当前题目">
-<div class="prompt"><h2 id="instruction"></h2><div class="symbol" id="symbol"></div></div>
+<div class="prompt"><h2 id="instruction" tabindex="-1"></h2><div class="symbol" id="symbol"></div></div>
 <div id="board" class="fretboard" hidden></div>
 
 <div class="quiz"><div class="choices" aria-label="音名或唱名选项"></div><div id="octaves" hidden><p>选择八度</p><div class="octave-buttons"></div></div>
+<div class="practice-options" role="group" aria-label="练习设置">
+  <div class="settings">
+    <nav class="toolbar" aria-label="练习模式"></nav>
+    <nav class="toolbar" id="guitar-modes" aria-label="指板答题模式" hidden></nav>
+    <label id="octave-setting" hidden><input id="test-octave" type="checkbox" role="switch">考八度</label>
+  </div>
+  <button id="challenge" class="challenge-action" type="button">60 秒挑战</button>
+</div>
 <div class="quiz-footer">
   <p class="feedback" id="feedback" role="status"></p>
   <div class="actions">
@@ -392,7 +397,7 @@ details .fretboard { margin-bottom: 8px; }
   <h2 id="challenge-title">挑战结束</h2>
   <p id="challenge-summary"></p>
   <p id="challenge-storage" hidden></p>
-  <div class="result-actions"><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
+  <div class="result-actions"><button id="restart-challenge" class="challenge-action" type="button">再挑战 60 秒</button><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
 <details><summary>查看对照表</summary><table><tbody id="reference"></tbody></table><small>本练习采用 C 大调（1 = C）。换调后，简谱数字对应的音名会随之变化。</small><small>吉他采用标准调弦。从 6 弦到 1 弦为 E–A–D–G–B–E。0 品是空弦，升降同音共用一个选项。</small></details>
@@ -871,6 +876,8 @@ function startChallenge(){
   $('#challenge').textContent='结束挑战';
   $('#challenge-clock').hidden=false;
   updateChallengeClock();
+  $('.stats').scrollIntoView({block:'nearest'});
+  $('#instruction').focus({preventScroll:true});
   challengeInterval=setInterval(updateChallengeClock,125);
 }
 function finishChallenge(){
@@ -886,7 +893,7 @@ function finishChallenge(){
   $('#history-toggle').disabled=false;
   for(const link of moduleLinks)link.removeAttribute('aria-disabled');
   $('#challenge-summary').textContent='完成 '+completed+' 题 · 答对 '+correct+' 题'+(challengeSkipped?' · 跳过 '+challengeSkipped+' 题':'');
-  $('#challenge').textContent='再挑战 60 秒';
+  $('#challenge').textContent='60 秒挑战';
   $('#challenge-clock').hidden=true;
   $('#question').hidden=true;
   const result=$('#challenge-result');
@@ -898,9 +905,9 @@ function questionIsActive(){
   return !$('#question').hidden;
 }
 $('#challenge').onclick=()=>challengeDeadline?finishChallenge():startChallenge();
+$('#restart-challenge').onclick=startChallenge;
 function leaveChallengeResult(){
   lockModes(false);
-  $('#challenge').textContent='60 秒挑战';
   showQuestion();
 }
 $('#resume-practice').onclick=()=>{
