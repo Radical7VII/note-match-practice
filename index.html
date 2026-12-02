@@ -28,6 +28,8 @@ h1, h2, p { margin: 0; }
 .shell { width: min(100% - 40px, 43rem); margin-inline: auto; }
 .masthead { border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; min-height: 66px; }
+#history-toggle { margin-left: auto; color: var(--accent-dark); font-size: .875rem; white-space: nowrap; }
+#history-toggle:disabled { opacity: .6; }
 .logo {
   display: grid;
   place-items: center;
@@ -108,6 +110,28 @@ button:disabled { cursor: default; }
 #challenge-clock.ending { color: var(--incorrect); }
 .challenge-result { margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .challenge-result p { margin-block: 6px 12px; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-heading { margin-bottom: 18px; }
+.history-heading p, .history-empty, .history-caption { color: var(--muted); }
+.history-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.history-filter button { color: var(--muted); font-size: .875rem; }
+.history-filter button[aria-pressed=true] { border-color: #a7cabb; background: var(--accent-soft); color: var(--accent-dark); }
+.history-bests { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 24px; }
+.history-bests > div { padding: 11px 10px; border-radius: 13px; background: var(--surface); }
+.history-bests dt { color: var(--muted); font-size: .875rem; }
+.history-bests dd { margin: 2px 0 0; color: var(--accent-dark); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.history-subheading { margin: 0; font-size: 1.0625rem; font-weight: 780; }
+.history-graph { margin: 8px 0 20px; }
+#score-chart { display: block; width: 100%; height: 206px; }
+.history-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--muted); font-size: .875rem; }
+.history-legend span::before { content: ''; display: inline-block; width: 15px; margin-right: 5px; vertical-align: middle; border-top: 2px dashed #60746e; }
+.history-legend span:last-child::before { border-top: 3px solid var(--accent); }
+.history-caption { margin-top: 5px; font-size: .875rem; }
+.history-records { margin: 0; padding: 0; list-style: none; }
+.history-records li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.history-records time { margin-right: 7px; color: var(--muted); font-size: .875rem; }
+.history-records strong { font-size: .9375rem; }
+.history-empty { margin-top: 8px; }
 .prompt { padding: 25px 0 19px; text-align: center; }
 #instruction { font-size: clamp(1.1875rem, 3vw, 1.5rem); line-height: 1.4; font-weight: 800; text-wrap: balance; }
 .symbol {
@@ -216,6 +240,7 @@ details .fretboard { margin-bottom: 8px; }
 .fret-pick.revealed { color: var(--accent-dark); background: #edf6f3; }
 .find-board tr[data-found] th { color: var(--accent-dark); }
 .find-status { padding: 5px 4px 2px; color: var(--muted); text-align: center; font-size: .875rem; }
+.find-ranges { display: none; }
 .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 15px; padding-block: 5px; color: var(--muted); font-size: .875rem; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #a9c4e0; }
@@ -238,10 +263,24 @@ details .fretboard { margin-bottom: 8px; }
   .choices.chromatic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices button, .octave-buttons button { min-height: 46px; }
   .fretboard td { height: 29px; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .history-bests { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 18px; }
+  .quiz { display: contents; }
+  .quiz-footer { position: sticky; z-index: 4; bottom: 0; margin-top: 10px; background: #fff; }
+  .fretboard.find-board table { min-width: 0; }
+  .fretboard.find-board th:first-child { width: 2.2rem; }
+  .fretboard.find-board th { font-size: .8125rem; }
+  .fretboard.find-board td, .fret-pick { min-height: 44px; height: 44px; }
+  .find-board[data-range=low] :is(th,td)[data-range=high],
+  .find-board[data-range=high] :is(th,td)[data-range=low] { display: none; }
+  .find-ranges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .find-ranges button { padding: 4px 8px; color: var(--muted); font-size: .875rem; }
+  .find-ranges button[aria-pressed=true] { border-color: #a7cabb; background: var(--accent-soft); color: var(--accent-dark); }
 }
 </style>
-<header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1></div></header>
+<header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><button id="history-toggle" type="button">成绩记录</button></div></header>
 <main class="shell">
+<div id="practice-view">
 <nav class="modules" aria-label="练习模块"><button id="solfege" aria-pressed="true">唱名与简谱</button> <button id="guitar" aria-pressed="false">吉他指板</button></nav>
 <div class="settings">
 <nav class="toolbar" aria-label="练习模式"></nav>
@@ -271,7 +310,8 @@ details .fretboard { margin-bottom: 8px; }
 <section id="challenge-result" class="challenge-result" aria-labelledby="challenge-title" tabindex="-1" hidden>
   <h2 id="challenge-title">挑战结束</h2>
   <p id="challenge-summary"></p>
-  <button id="resume-practice" type="button">继续普通练习</button>
+  <p id="challenge-storage" hidden></p>
+  <div class="result-actions"><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
 <details><summary>查看对照表</summary><table><tbody id="reference"></tbody></table><small>本练习采用 C 大调（1 = C）。换调后，简谱数字对应的音名会随之变化。</small><small>吉他采用标准调弦。从 6 弦到 1 弦为 E–A–D–G–B–E。0 品是空弦，升降同音共用一个选项。</small></details>
@@ -284,6 +324,29 @@ details .fretboard { margin-bottom: 8px; }
 </tbody></table>
 <small>品号每增加 1，升 1 个半音。每减少 1，降 1 个半音。换弦又移品时，把两段变化相加。</small>
 </details>
+</div>
+<section id="history-view" aria-labelledby="history-title" hidden>
+  <div class="history-heading">
+    <h2 id="history-title" tabindex="-1">成绩记录</h2>
+    <p>完整的 60 秒挑战会保存在当前浏览器。</p>
+  </div>
+  <nav class="history-filter" aria-label="按练习类型筛选"></nav>
+  <h3 class="history-subheading">历史最高纪录</h3>
+  <dl class="history-bests">
+    <div><dt>完成题数</dt><dd id="best-completed">—</dd></div>
+    <div><dt>答对题数</dt><dd id="best-correct">—</dd></div>
+    <div><dt>连对题数</dt><dd id="best-streak">—</dd></div>
+    <div><dt>正确率</dt><dd id="best-accuracy">—</dd></div>
+  </dl>
+  <h3 class="history-subheading">成绩走势</h3>
+  <p id="history-empty" class="history-empty">完成一轮 60 秒挑战后，这里就会显示成绩。</p>
+  <figure id="history-graph" class="history-graph" hidden>
+    <div class="history-legend" aria-hidden="true"><span>完成题数</span><span>答对题数</span></div>
+    <canvas id="score-chart" role="img" aria-label="成绩折线图，显示每轮挑战完成和答对的题数"></canvas>
+    <figcaption id="history-caption" class="history-caption"></figcaption>
+  </figure>
+  <details id="history-list" hidden><summary>查看挑战明细</summary><ol class="history-records"></ol></details>
+</section>
 </main>
 <script>
 const labels=['唱名','简谱','音名'];
@@ -338,7 +401,7 @@ function playNote(){
 }
 let mode=0, previous=-1, index, from, to, answered, total=0, correct=0, streak=0;
 const challengeSeconds=60;
-let challengeDeadline=0, challengeInterval, challengeSkipped=0;
+let challengeDeadline=0, challengeInterval, challengeSkipped=0, challengeBestStreak=0;
 function updateScore(){
   $('#score').textContent='答对 '+correct+' / '+total+' · 连对 '+streak;
   $('#accuracy-fill').style.width=(total ? correct/total*100 : 0)+'%';
@@ -351,13 +414,14 @@ function chooseQuestion(items,keyOf,missed){
   const due=items.filter(item=>missed.get(keyOf(item))?.due<=total);
   return shuffled(due.length?due:items)[0];
 }
+const fretRange=fret=>fret<=6?'low':'high';
 function renderFretboard(label, marker, legend=''){
   return '<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看指板"><table aria-label="'+label+'"><thead><tr><th scope="col">弦 / 品</th>'+
-    frets.map(fret=>'<th scope="col">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
+    frets.map(fret=>'<th scope="col" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
     strings.map(string=>'<tr'+(string===3?' class="dot"':'')+' style="--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
       frets.map(fret=>{
         const inlay=fret===12?' class="double-inlay"':[3,5,7,9].includes(fret)?' class="inlay"':'';
-        return '<td'+inlay+'>'+marker(string,fret)+'</td>';
+        return '<td data-range="'+fretRange(fret)+'"'+inlay+'>'+marker(string,fret)+'</td>';
       }).join('')+'</tr>').join('')+'</tbody></table></div>'+legend;
 }
 function findQuestion(board){
@@ -366,9 +430,13 @@ function findQuestion(board){
   midi=60+index;
   foundStrings=new Set();
   findMistake=false;
+  board.dataset.range='low';
   board.innerHTML=renderFretboard('同音异弦指板',(string,fret)=>
     '<button type="button" class="fret-pick" data-string="'+string+'" data-fret="'+fret+'" tabindex="'+(string===1 && fret===0?0:-1)+
     '" aria-label="'+string+' 弦 '+fret+' 品"></button>',
+    '<div class="find-ranges" role="group" aria-label="切换品位范围">'+
+    '<button type="button" data-find-range="low" aria-pressed="true">0–6 品</button>'+
+    '<button type="button" data-find-range="high" aria-pressed="false">7–12 品</button></div>'+
     '<p class="find-status" id="find-status" role="status">已找到 0 / 6 根弦</p>');
   return '在六根弦上各找出一个 '+pitchOptions[index];
 }
@@ -494,6 +562,7 @@ function recordAnswer(right,skipped=false){
   if(right){
     correct++;
     streak++;
+    if(challengeDeadline)challengeBestStreak=Math.max(challengeBestStreak,streak);
   }else{
     streak=0;
   }
@@ -608,9 +677,20 @@ $('#reference').innerHTML=labels.map((label,i)=>'<tr><th scope="row">'+label+'</
 $('#skip').onclick=()=>grade(null);
 $('#listen').onclick=playNote;
 const board=$('#board');
+function setFindRange(range){
+  board.dataset.range=range;
+  for(const button of board.querySelectorAll('[data-find-range]'))button.setAttribute('aria-pressed',button.dataset.findRange===range);
+  const previous=board.querySelector('.fret-pick[tabindex="0"]');
+  if(previous && fretRange(Number(previous.dataset.fret))!==range){
+    previous.tabIndex=-1;
+    board.querySelector('td[data-range="'+range+'"] .fret-pick').tabIndex=0;
+  }
+}
 board.addEventListener('click',event=>{
   const button=event.target.closest('.fret-pick');
   if(button)pickFret(button);
+  const range=event.target.closest('[data-find-range]');
+  if(range)setFindRange(range.dataset.findRange);
 });
 board.addEventListener('focusin',event=>{
   if(!event.target.matches('.fret-pick'))return;
@@ -625,7 +705,10 @@ board.addEventListener('keydown',event=>{
   event.preventDefault();
   const string=Number(event.target.dataset.string)+direction[0];
   const fret=Number(event.target.dataset.fret)+direction[1];
-  board.querySelector('.fret-pick[data-string="'+string+'"][data-fret="'+fret+'"]')?.focus();
+  const next=board.querySelector('.fret-pick[data-string="'+string+'"][data-fret="'+fret+'"]');
+  if(!next)return;
+  if(board.querySelector('.find-ranges').offsetWidth && fretRange(fret)!==board.dataset.range)setFindRange(fretRange(fret));
+  next.focus();
 });
 function lockModes(locked){
   for(const control of document.querySelectorAll('.modules button,.toolbar button,#test-octave'))control.disabled=locked;
@@ -654,9 +737,10 @@ function startChallenge(){
     for(const review of (guitar?missedFrets:missedNotes).values())review.due=Math.max(0,review.due-total);
   }
   resetScore();
-  challengeSkipped=0;
+  challengeSkipped=challengeBestStreak=0;
   showQuestion();
   lockModes(true);
+  $('#history-toggle').disabled=true;
   challengeDeadline=performance.now()+challengeSeconds*1000;
   newQuestion(false);
   $('#challenge').textContent='结束挑战';
@@ -667,8 +751,14 @@ function startChallenge(){
 function finishChallenge(){
   clearInterval(challengeInterval);
   clearTimeout(advanceTimer);
+  const expired=performance.now()>=challengeDeadline;
   challengeDeadline=0;
   const completed=total-challengeSkipped;
+  const stored=expired && saveScore(completed,correct,challengeBestStreak);
+  const storage=$('#challenge-storage');
+  storage.hidden=stored;
+  storage.textContent=expired?'当前浏览器未能保存成绩。':'完整跑完 60 秒后，成绩才会计入纪录。';
+  $('#history-toggle').disabled=false;
   $('#challenge-summary').textContent='完成 '+completed+' 题 · 答对 '+correct+' 题'+(challengeSkipped?' · 跳过 '+challengeSkipped+' 题':'');
   $('#challenge').textContent='再挑战 60 秒';
   $('#challenge-clock').hidden=true;
@@ -695,6 +785,160 @@ function goNext(){
   (isFindMode()?$('.fret-pick'):$('.choices button')).focus();
 }
 $('#next').onclick=goNext;
+
+const historyModes=['全部','唱名与简谱','吉他指板','同音异弦'];
+const scoreCookie='noteMatchScoresV1';
+const scoreCookiePath=new URL('.',location.href).pathname;
+const historyDates=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const chartDates=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric'});
+let historyFilter=0, chartScores=[];
+const historyView=$('#history-view');
+const chart=$('#score-chart');
+const historyMode=()=>guitar?(isFindMode()?3:2):1;
+
+function readScores(){
+  try{
+    const value=document.cookie.split('; ').find(entry=>entry.startsWith(scoreCookie+'='));
+    if(value){
+      const scores=JSON.parse(decodeURIComponent(value.slice(scoreCookie.length+1)));
+      if(Array.isArray(scores?.rounds) && Array.isArray(scores.bests))return scores;
+    }
+  }catch{
+    // Cookies may be unavailable or an old record may be damaged.
+  }
+  return {rounds:[],bests:[null,null,null,null]};
+}
+function saveScore(completed,right,longest){
+  try{
+    const scores=readScores();
+    const kind=historyMode();
+    const accuracy=completed?Math.floor(right/completed*1000)/10:null;
+    for(const group of [0,kind]){
+      const best=scores.bests[group]??[0,0,0,null];
+      scores.bests[group]=[Math.max(best[0],completed),Math.max(best[1],right),Math.max(best[2],longest),
+        accuracy===null?best[3]:Math.max(best[3]??0,accuracy)];
+    }
+    scores.rounds.push([Math.floor(Date.now()/1000),kind,completed,right,longest]);
+    scores.rounds=scores.rounds.slice(-48);
+    let value=encodeURIComponent(JSON.stringify(scores));
+    while(value.length>3800 && scores.rounds.length>1){
+      scores.rounds.shift();
+      value=encodeURIComponent(JSON.stringify(scores));
+    }
+    const entry=scoreCookie+'='+value;
+    document.cookie=entry+'; Max-Age=31536000; Path='+scoreCookiePath+'; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+    return document.cookie.split('; ').includes(entry);
+  }catch{
+    return false;
+  }
+}
+function drawScores(){
+  if(historyView.hidden || !chartScores.length)return;
+  const width=chart.clientWidth;
+  const height=chart.clientHeight;
+  if(!width || !height)return;
+  const density=Math.min(window.devicePixelRatio||1,2);
+  chart.width=Math.round(width*density);
+  chart.height=Math.round(height*density);
+  const ctx=chart.getContext('2d');
+  if(!ctx)return;
+  ctx.scale(density,density);
+  ctx.font='13px system-ui';
+  ctx.lineJoin='round';
+  ctx.textBaseline='middle';
+  const left=28,right=width-10,top=14,bottom=height-24;
+  const maximum=Math.max(4,Math.ceil(Math.max(...chartScores.map(score=>score[2]))/4)*4);
+  const x=i=>chartScores.length===1?(left+right)/2:left+(right-left)*i/(chartScores.length-1);
+  const y=value=>bottom-(bottom-top)*value/maximum;
+  for(let i=0;i<=4;i++){
+    const value=maximum*i/4;
+    const level=y(value);
+    ctx.strokeStyle='#dce8e4';
+    ctx.beginPath();
+    ctx.moveTo(left,level);
+    ctx.lineTo(right,level);
+    ctx.stroke();
+    ctx.textAlign='right';
+    ctx.fillStyle='#4e6863';
+    ctx.fillText(value,left-5,level);
+  }
+  const dates=chartScores.length===1?[0]:[0,chartScores.length-1];
+  for(const i of dates){
+    ctx.textAlign=chartScores.length===1?'center':i===0?'left':'right';
+    ctx.fillText(chartDates.format(chartScores[i][0]*1000),x(i),height-7);
+  }
+  for(const [column,color,dashes] of [[3,'#087b6c',[]],[2,'#60746e',[5,4]]]){
+    ctx.strokeStyle=ctx.fillStyle=color;
+    ctx.lineWidth=column===3?2.5:1.5;
+    ctx.setLineDash(dashes);
+    ctx.beginPath();
+    chartScores.forEach((score,i)=>i===0?ctx.moveTo(x(i),y(score[column])):ctx.lineTo(x(i),y(score[column])));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for(const [i,score] of chartScores.entries()){
+      ctx.beginPath();
+      ctx.arc(x(i),y(score[column]),column===3?2.7:3.8,0,Math.PI*2);
+      if(column===3)ctx.fill();
+      else ctx.stroke();
+    }
+  }
+}
+function renderScores(){
+  const scores=readScores();
+  chartScores=scores.rounds.filter(round=>!historyFilter || round[1]===historyFilter);
+  const best=scores.bests[historyFilter];
+  const fields=['completed','correct','streak','accuracy'];
+  fields.forEach((field,i)=>{
+    $('#best-'+field).textContent=best?.[i]==null?'—':String(best[i])+(field==='accuracy'?'%':'');
+  });
+  for(const [i,button] of [...$('.history-filter').children].entries())button.setAttribute('aria-pressed',i===historyFilter);
+  $('#history-empty').hidden=Boolean(chartScores.length);
+  $('#history-graph').hidden=$('#history-list').hidden=!chartScores.length;
+  $('#history-caption').textContent='最近 '+chartScores.length+' 轮，按挑战顺序排列';
+  $('.history-records').replaceChildren(...[...chartScores].reverse().map(([when,kind,completed,right,longest])=>{
+    const item=document.createElement('li');
+    const label=document.createElement('span');
+    const date=document.createElement('time');
+    const timestamp=new Date(when*1000);
+    date.dateTime=timestamp.toISOString();
+    date.textContent=historyDates.format(timestamp);
+    label.append(date,historyModes[kind]);
+    const result=document.createElement('strong');
+    result.textContent='完成 '+completed+' · 答对 '+right+' · 连对 '+longest;
+    item.append(label,result);
+    return item;
+  }));
+  drawScores();
+}
+historyModes.forEach((name,i)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>{
+    historyFilter=i;
+    renderScores();
+  };
+  $('.history-filter').append(button);
+});
+function showHistory(show){
+  historyView.hidden=!show;
+  $('#practice-view').hidden=show;
+  $('#history-toggle').textContent=show?'返回练习':'成绩记录';
+  $('#history-toggle').setAttribute('aria-expanded',show);
+  if(show){
+    renderScores();
+    $('#history-title').focus();
+  }else{
+    $('#history-toggle').focus();
+  }
+}
+$('#history-toggle').setAttribute('aria-controls','history-view');
+$('#history-toggle').setAttribute('aria-expanded','false');
+$('#history-toggle').onclick=()=>showHistory(historyView.hidden);
+$('#result-history').onclick=()=>{
+  historyFilter=historyMode();
+  showHistory(true);
+};
+new ResizeObserver(drawScores).observe(chart);
 newQuestion(false);
 </script>
 </html>
