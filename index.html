@@ -439,7 +439,7 @@ const guitarFormats=[
 ];
 let guitarFormat, guitarMode=-1;
 let guitar=false, testOctave=false, midi, previousTarget='', selectedPitch;
-let previousFindPitch, foundStrings, findMistake;
+let previousFindPitch, remainingFrets, targetFretCount, foundFretCount, findMistake;
 const isFindMode=()=>guitar && guitarMode===findMode;
 const octaveOf=note=>Math.floor(note/12)-1;
 const octaveSuffix=note=>testOctave?octaveOf(note):'';
@@ -503,7 +503,11 @@ function findQuestion(board){
   index=previousFindPitch===undefined?4:shuffled(frets.slice(0,12).filter(pitch=>pitch!==previousFindPitch))[0];
   previousFindPitch=index;
   midi=60+index;
-  foundStrings=new Set();
+  remainingFrets=new Map(strings.map(string=>[
+    string,new Set(frets.filter(fret=>(tuning[string]+fret)%12===index))
+  ]));
+  targetFretCount=[...remainingFrets.values()].reduce((sum,positions)=>sum+positions.size,0);
+  foundFretCount=0;
   findMistake=false;
   board.dataset.range='low';
   board.innerHTML=renderFretboard('同音异弦指板',(string,fret)=>
@@ -512,8 +516,11 @@ function findQuestion(board){
     '<div class="find-ranges" role="group" aria-label="切换品位范围">'+
     '<button type="button" data-find-range="low" aria-pressed="true">0–6 品</button>'+
     '<button type="button" data-find-range="high" aria-pressed="false">7–12 品</button></div>'+
-    '<p class="find-status" id="find-status" role="status">已找到 0 / 6 根弦</p>');
-  return '在六根弦上各找出一个 '+pitchOptions[index];
+    '<p class="find-status" id="find-status" role="status">'+findProgress()+'</p>');
+  return '找出 0–12 品内所有的 '+pitchOptions[index];
+}
+function findProgress(){
+  return '已找到 '+foundFretCount+' / '+targetFretCount+' 个位置';
 }
 function markFret(button, state, symbol, description){
   button.classList.add(state);
@@ -524,20 +531,25 @@ function pickFret(button){
   if(answered || !questionIsActive() || button.getAttribute('aria-disabled')==='true')return;
   const string=Number(button.dataset.string);
   const fret=Number(button.dataset.fret);
-  if((tuning[string]+fret)%12!==index){
+  const remaining=remainingFrets.get(string);
+  if(!remaining.delete(fret)){
     findMistake=true;
     if(!button.classList.contains('missed'))markFret(button,'missed','×','品位不对');
-    $('#find-status').textContent='这个品位不对 · 已找到 '+foundStrings.size+' / 6 根弦';
+    $('#find-status').textContent='这个品位不对 · '+findProgress();
     return;
   }
-  foundStrings.add(string);
-  button.closest('tr').dataset.found='';
-  for(const choice of button.closest('tr').querySelectorAll('button'))choice.setAttribute('aria-disabled','true');
+  foundFretCount++;
+  button.setAttribute('aria-disabled','true');
+  if(!remaining.size){
+    const row=button.closest('tr');
+    row.dataset.found='';
+    for(const choice of row.querySelectorAll('button'))choice.setAttribute('aria-disabled','true');
+  }
   markFret(button,'found','✓',pitches[index]);
-  $('#find-status').textContent='已找到 '+foundStrings.size+' / 6 根弦';
-  if(foundStrings.size===strings.length){
+  $('#find-status').textContent=findProgress();
+  if(foundFretCount===targetFretCount){
     recordAnswer(!findMistake);
-    const message=findMistake?'六根弦都找齐了。本题曾点错品位。':'答对了！六根弦的 '+pitches[index]+' 都找到了。';
+    const message=findMistake?'目标音都找齐了。本题曾点错品位。':'答对了！所有的 '+pitches[index]+' 都找齐了。';
     finishAnswer(!findMistake,false,message);
   }
 }
@@ -664,7 +676,7 @@ function grade(choice,octave){
   if(isFindMode()){
     for(const button of $('#board').querySelectorAll('.fret-pick')){
       button.setAttribute('aria-disabled','true');
-      if(!button.classList.contains('found') && (tuning[Number(button.dataset.string)]+Number(button.dataset.fret))%12===index){
+      if(remainingFrets.get(Number(button.dataset.string)).has(Number(button.dataset.fret))){
         markFret(button,'revealed',pitches[index],pitches[index]);
       }
     }
