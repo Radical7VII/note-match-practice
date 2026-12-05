@@ -383,6 +383,15 @@ details .fretboard { margin-bottom: 8px; }
 .degree-dots{position:absolute;left:50%;transform:translateX(-50%);white-space:pre;font-size:6px;line-height:4px}
 .degree-dots.above{bottom:100%}
 .degree-dots.below{top:100%}
+#degree-result:not(:empty){margin:8px 0;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+  #degree-board .fret-key[data-degree-state=revealed]{animation:degree-reveal 1.2s ease-out}
+  @keyframes degree-reveal{
+    from{box-shadow:inset 0 0 0 4px #fff}
+    to{box-shadow:inset 0 0 0 0 transparent}
+  }
+}
+#degree-board .fret-key[data-degree-state=revealed]{background:#5035d1;color:#fff}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -431,6 +440,7 @@ details .fretboard { margin-bottom: 8px; }
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
 <p id="degree-instructions">以金色标记为 1 度，选择问号位置的相对音级。</p>
+<p id="degree-result" role="status"></p>
 <div id="degree-tools">
 <div class="degree-controls" id="degree-palette" aria-label="选一个音级"></div>
 </div>
@@ -438,7 +448,6 @@ details .fretboard { margin-bottom: 8px; }
 <div class="fretboard" id="degree-board"></div>
 <div class="quiz degree-controls">
 <button id="degree-next">下一题</button>
-<p id="degree-result" role="status"></p>
 </div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
@@ -827,7 +836,8 @@ function revealDegreePosition(position){
   const distance=position.midi-degreeRoot.midi;
   const degreeOctave=Math.floor(distance/12);
   const degree=distance-degreeOctave*12;
-  if(position!==degreeTarget && degree===degreeAnswer)marker.dataset.degreeState='octave';
+  if(position===degreeTarget)marker.dataset.degreeState='revealed';
+  else if(degree===degreeAnswer)marker.dataset.degreeState='octave';
   const number=document.createElement('span');
   number.className='degree-number';
   number.textContent=degreeLabels[degree].split(' / ')[0];
