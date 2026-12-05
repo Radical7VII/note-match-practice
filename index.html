@@ -864,17 +864,20 @@ degreeLabels.forEach((label,i)=>{
       },700);
       return;
     }
-    $('#degree-result').textContent='正确答案是 '+degreeLabels[degreeAnswer];
-    button.classList.add('incorrect');
-    degreePalette.children[degreeAnswer].classList.add('correct');
-    for(const position of degreePositions){
-      if(position===degreeRoot)continue;
-      revealDegreePosition(position,{naturalOnly:true});
-    }
-    $('#degree-next').focus();
+    showDegreeMistake(button);
   };
   degreePalette.append(button);
 });
+function showDegreeMistake(choice){
+  for(const button of degreePalette.children)button.disabled=true;
+  $('#degree-result').textContent=(choice?'正确答案是 ':'未作答，正确答案是 ')+degreeLabels[degreeAnswer];
+  choice?.classList.add('incorrect');
+  degreePalette.children[degreeAnswer].classList.add('correct');
+  for(const position of degreePositions){
+    if(position!==degreeRoot)revealDegreePosition(position,{naturalOnly:true});
+  }
+  $('#degree-next').focus();
+}
 function revealDegreePosition(position,{naturalOnly=false}={}){
   const marker=$('#degree-board .fret-key[data-string="'+position.string+'"][data-fret="'+position.fret+'"]');
   const distance=position.midi-degreeRoot.midi;
@@ -928,7 +931,10 @@ function newDegreeQuestion(){
   const scroller=board.querySelector('.fret-scroll');
   scroller.scrollLeft=Math.max(0,target.parentElement.offsetLeft-scroller.clientWidth/2);
 }
-$('#degree-next').onclick=()=>newDegreeQuestion();
+$('#degree-next').onclick=()=>{
+  if($('#degree-result').textContent)newDegreeQuestion();
+  else showDegreeMistake();
+};
 document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
   if(activeModule!=='degrees' || $('#practice-view').hidden || !$('#degree-result').textContent)return;
