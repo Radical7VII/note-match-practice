@@ -804,10 +804,14 @@ degreeLabels.forEach((label,i)=>{
   const button=document.createElement('button');
   button.textContent=label;
   button.onclick=()=>{
+    if(i===degreeAnswer){
+      newDegreeQuestion();
+      degreePalette.children[0].focus();
+      return;
+    }
     for(const choice of degreePalette.children)choice.disabled=true;
-    const right=i===degreeAnswer;
-    $('#degree-result').textContent=(right?'答对了！':'正确答案是 ')+degreeLabels[degreeAnswer];
-    button.classList.add(right?'correct':'incorrect');
+    $('#degree-result').textContent='正确答案是 '+degreeLabels[degreeAnswer];
+    button.classList.add('incorrect');
     degreePalette.children[degreeAnswer].classList.add('correct');
     const marker=$('#degree-board [data-degree-state="target"]');
     const number=document.createElement('span');
