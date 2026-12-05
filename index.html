@@ -371,6 +371,12 @@ details .fretboard { margin-bottom: 8px; }
   .find-ranges button { padding: 4px 8px; color: var(--muted); font-size: .875rem; }
   .find-ranges button[aria-pressed=true] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-text); }
 }
+#degree-palette{margin-top:10px}
+.degree-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#degree-board table{min-width:660px}
+#degree-board .fret-key[data-degree-state=root]{background:#edb746;color:#201708}
+#degree-board .fret-key[data-degree-state=correct]{background:#246445;color:#fff}
+#degree-board .fret-key[data-degree-state=incorrect]{background:#903344;color:#fff}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -379,6 +385,7 @@ details .fretboard { margin-bottom: 8px; }
   <a href="./" data-module="solfege" aria-current="page">唱名与简谱</a>
   <a href="#fretboard" data-module="guitar">吉他指板</a>
   <a href="#same-note" data-module="find">同音异弦</a>
+  <a href="#relative-degrees" data-module="degrees">相对音级</a>
 </nav>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
@@ -414,6 +421,20 @@ details .fretboard { margin-bottom: 8px; }
   <p id="challenge-summary"></p>
   <p id="challenge-storage" hidden></p>
   <div class="result-actions"><button id="restart-challenge" class="challenge-action" type="button">再挑战 60 秒</button><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
+</section>
+<section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
+<div class="quiz">
+<p id="degree-instructions">点一个弦品设为 1 度。</p>
+<div id="degree-tools" hidden>
+<div class="degree-controls" id="degree-palette" aria-label="选一个音级"></div>
+</div>
+</div>
+<div class="fretboard" id="degree-board"></div>
+<div class="quiz degree-controls">
+<button id="degree-check" disabled>检查答案</button>
+<button id="degree-reset" disabled>重选 1 度</button>
+<p id="degree-result" role="status"></p>
+</div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
 <details><summary>查看对照表</summary><table><tbody id="reference"></tbody></table><small>本练习采用 C 大调（1 = C）。换调后，简谱数字对应的音名会随之变化。</small><small>吉他采用标准调弦。从 6 弦到 1 弦为 E–A–D–G–B–E。0 品是空弦，升降同音共用一个选项。</small></details>
@@ -771,9 +792,65 @@ function grade(choice,octave){
   const relation=guitar?guitarFormat.names[index].split(' / ').map(name=>name+octaveSuffix(midi)).join(' / '):notes.map(group=>group[index]).join(' = ');
   finishAnswer(right,skipped,(right?'答对了！':skipped?'本题已跳过。':'再记一下。')+' '+relation);
 }
+const degreeLabels=['1','♯1 / ♭2','2','♯2 / ♭3','3','4','♯4 / ♭5','5','♯5 / ♭6','6','♯6 / ♭7','7'];
+const degreePositions=strings.flatMap(string=>frets.map(fret=>({string,fret,midi:tuning[string]+fret})));
+const degreeAnswers=new Map();
+let degreeRoot=null, degreeBrush=0, degreeMode=false;
+const degreeButtons=[];
+for(const [i,label] of [...degreeLabels,'擦除'].entries()){
+  const button=document.createElement('button');
+  button.textContent=label;
+  button.setAttribute('aria-pressed',i===degreeBrush);
+  button.onclick=()=>{
+    degreeBrush=i;
+    for(const item of $('#degree-palette').children)item.setAttribute('aria-pressed',item===button);
+  };
+  $('#degree-palette').append(button);
+}
+$('#degree-board').innerHTML=renderFretboard('相对音级指板');
+function renderDegrees(check=false){
+  let correctDegrees=0;
+  const hasRoot=degreeRoot!==null;
+  degreeButtons.forEach((button,i)=>{
+    const {string,fret,midi}=degreePositions[i];
+    const value=degreeAnswers.get(i);
+    const isRoot=i===degreeRoot;
+    const correct=value!==undefined && hasRoot && value===(midi-degreePositions[degreeRoot].midi+120)%12;
+    if(correct)correctDegrees++;
+    button.textContent=value===undefined?'·':degreeLabels[value].split(' / ')[0];
+    button.setAttribute('aria-label',string+' 弦 '+fret+' 品，'+(isRoot?'起点 ': '')+
+      (value===undefined?'未填写':degreeLabels[value])+(check && value!==undefined?(correct?'，正确':'，错误'):''));
+    button.dataset.degreeState=isRoot?'root':check && value!==undefined?(correct?'correct':'incorrect'):'';
+  });
+  $('#degree-tools').hidden=!hasRoot;
+  $('#degree-check').disabled=!hasRoot;
+  $('#degree-reset').disabled=!hasRoot;
+  $('#degree-instructions').textContent=hasRoot?'先选音级，再点击指板填入。每高或低一个八度，音级重复。':'点一个弦品设为 1 度。';
+  $('#degree-result').textContent=hasRoot?(check?'正确 '+correctDegrees+' / ':'已填 '+degreeAnswers.size+' / ')+degreePositions.length:'';
+}
+$('#degree-board').querySelectorAll('td button').forEach((button,i)=>{
+  degreeButtons.push(button);
+  button.onclick=()=>{
+    if(degreeRoot===null){
+      degreeRoot=i;
+      degreeAnswers.set(i,0);
+    }else if(i!==degreeRoot){
+      if(degreeBrush===degreeLabels.length)degreeAnswers.delete(i);
+      else degreeAnswers.set(i,degreeBrush);
+    }
+    renderDegrees();
+  };
+});
+$('#degree-check').onclick=()=>renderDegrees(true);
+$('#degree-reset').onclick=()=>{
+  degreeRoot=null;
+  degreeAnswers.clear();
+  renderDegrees();
+};
+renderDegrees();
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || isFindMode())return;
+  if(!activeModule || isFindMode() || activeModule==='degrees')return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -798,7 +875,13 @@ function selectModule(module,withSound=true){
   $('#scale-reference').hidden=solfege;
   $('#interval-hint').hidden=solfege;
   resetScore();
-  newQuestion(withSound);
+  const degrees=module==='degrees';
+  clearTimeout(advanceTimer);
+  $('#degree-practice').hidden=!degrees;
+  $('#question').hidden=degrees;
+  $('.stats').hidden=degrees;
+  $('.accuracy').hidden=degrees;
+  if(!degrees)newQuestion(withSound);
 }
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
