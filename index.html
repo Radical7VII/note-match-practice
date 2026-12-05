@@ -375,7 +375,7 @@ details .fretboard { margin-bottom: 8px; }
 #degree-board table{min-width:660px}
 #degree-board .fret-key[data-degree-state=root]{background:#edb746;color:#201708}
 #degree-board .fret-key[data-degree-state=target]{background:#5035d1;color:#fff}
-#degree-board .fret-key[data-degree-state=octave]{background:#246445;color:#fff}
+#degree-board .fret-key[data-degree-state=correct],#degree-board .fret-key[data-degree-state=octave]{background:#246445;color:#fff}
 #degree-palette button.correct{background:#246445;color:#fff;opacity:1}
 #degree-palette button.incorrect{background:#903344;color:#fff;opacity:1}
 .degree-number{position:relative;display:inline-block;line-height:1}
@@ -774,7 +774,31 @@ function recordAnswer(right,skipped=false){
   }
   updateScore();
 }
+async function playCorrectSound(){
+  const Audio=window.AudioContext || window.webkitAudioContext;
+  if(!Audio)return;
+  try{
+    audio ??=new Audio();
+    if(audio.state!=='running')await audio.resume();
+    const start=audio.currentTime;
+    [660,880].forEach((frequency,i)=>{
+      const tone=audio.createOscillator();
+      const volume=audio.createGain();
+      const time=start+i*0.085;
+      tone.frequency.value=frequency;
+      volume.gain.setValueAtTime(0,time);
+      volume.gain.linearRampToValueAtTime(0.12,time+0.015);
+      volume.gain.exponentialRampToValueAtTime(0.001,time+0.16);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(time);
+      tone.stop(time+0.17);
+    });
+  }catch{
+    // Visual feedback still works if audio is unavailable.
+  }
+}
 function finishAnswer(right,skipped,message){
+  if(right)playCorrectSound();
   $('#feedback').dataset.result=right?'correct':skipped?'skipped':'incorrect';
   $('#feedback').textContent=message;
   $('#skip').hidden=true;
@@ -827,12 +851,19 @@ degreeLabels.forEach((label,i)=>{
   const button=document.createElement('button');
   button.textContent=label;
   button.onclick=()=>{
+    for(const choice of degreePalette.children)choice.disabled=true;
     if(i===degreeAnswer){
-      newDegreeQuestion();
-      degreePalette.children[0].focus();
+      playCorrectSound();
+      button.classList.add('correct');
+      revealDegreePosition(degreeTarget);
+      $('#degree-board [data-degree-state="revealed"]').dataset.degreeState='correct';
+      $('#degree-result').textContent='答对了！';
+      advanceTimer=setTimeout(()=>{
+        newDegreeQuestion();
+        degreePalette.children[0].focus();
+      },700);
       return;
     }
-    for(const choice of degreePalette.children)choice.disabled=true;
     $('#degree-result').textContent='正确答案是 '+degreeLabels[degreeAnswer];
     button.classList.add('incorrect');
     degreePalette.children[degreeAnswer].classList.add('correct');
@@ -866,6 +897,7 @@ function revealDegreePosition(position){
   marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
 }
 function newDegreeQuestion(){
+  clearTimeout(advanceTimer);
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
   degreeTarget=shuffled(degreePositions.filter(position=>position!==degreeRoot && position!==degreeTarget))[0];
   const distance=degreeTarget.midi-degreeRoot.midi;
