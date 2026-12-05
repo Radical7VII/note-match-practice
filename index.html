@@ -461,7 +461,7 @@ details .fretboard { margin-bottom: 8px; }
 </div>
 <div class="fretboard" id="degree-board"></div>
 <div class="quiz degree-controls">
-<button id="degree-next" type="button">继续</button>
+<button id="degree-next" type="button" aria-keyshortcuts="Space">继续（空格）</button>
 </div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
@@ -891,6 +891,12 @@ function newDegreeQuestion(){
   scroller.scrollLeft=Math.max(0,target.parentElement.offsetLeft-scroller.clientWidth/2);
 }
 $('#degree-next').onclick=()=>newDegreeQuestion();
+document.addEventListener('keydown',event=>{
+  if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
+  if(activeModule!=='degrees' || $('#practice-view').hidden || !$('#degree-result').textContent)return;
+  event.preventDefault();
+  if(!event.repeat)newDegreeQuestion();
+});
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
   if(!activeModule || isFindMode() || activeModule==='degrees')return;
