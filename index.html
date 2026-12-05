@@ -375,8 +375,9 @@ details .fretboard { margin-bottom: 8px; }
 .degree-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #degree-board table{min-width:660px}
 #degree-board .fret-key[data-degree-state=root]{background:#edb746;color:#201708}
-#degree-board .fret-key[data-degree-state=correct]{background:#246445;color:#fff}
-#degree-board .fret-key[data-degree-state=incorrect]{background:#903344;color:#fff}
+#degree-board .fret-key[data-degree-state=target]{background:#5035d1;color:#fff}
+#degree-palette button.correct{background:#246445;color:#fff;opacity:1}
+#degree-palette button.incorrect{background:#903344;color:#fff;opacity:1}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -424,15 +425,14 @@ details .fretboard { margin-bottom: 8px; }
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
-<p id="degree-instructions">点一个弦品设为 1 度。</p>
-<div id="degree-tools" hidden>
+<p id="degree-instructions">以金色标记为 1 度，选择问号位置的相对音级。</p>
+<div id="degree-tools">
 <div class="degree-controls" id="degree-palette" aria-label="选一个音级"></div>
 </div>
 </div>
 <div class="fretboard" id="degree-board"></div>
 <div class="quiz degree-controls">
-<button id="degree-check" disabled>检查答案</button>
-<button id="degree-reset" disabled>重选 1 度</button>
+<button id="degree-next">下一题</button>
 <p id="degree-result" role="status"></p>
 </div>
 </section>
@@ -794,60 +794,48 @@ function grade(choice,octave){
 }
 const degreeLabels=['1','♯1 / ♭2','2','♯2 / ♭3','3','4','♯4 / ♭5','5','♯5 / ♭6','6','♯6 / ♭7','7'];
 const degreePositions=strings.flatMap(string=>frets.map(fret=>({string,fret,midi:tuning[string]+fret})));
-const degreeAnswers=new Map();
-let degreeRoot=null, degreeBrush=0, degreeMode=false;
-const degreeButtons=[];
-for(const [i,label] of [...degreeLabels,'擦除'].entries()){
+let degreeRoot, degreeTarget, degreeAnswer;
+const degreePalette=$('#degree-palette');
+degreeLabels.forEach((label,i)=>{
   const button=document.createElement('button');
   button.textContent=label;
-  button.setAttribute('aria-pressed',i===degreeBrush);
   button.onclick=()=>{
-    degreeBrush=i;
-    for(const item of $('#degree-palette').children)item.setAttribute('aria-pressed',item===button);
+    for(const choice of degreePalette.children)choice.disabled=true;
+    const right=i===degreeAnswer;
+    $('#degree-result').textContent=(right?'答对了！':'正确答案是 ')+degreeLabels[degreeAnswer];
+    button.classList.add(right?'correct':'incorrect');
+    degreePalette.children[degreeAnswer].classList.add('correct');
+    const marker=$('#degree-board [data-degree-state="target"]');
+    marker.textContent=degreeLabels[degreeAnswer].split(' / ')[0];
+    marker.setAttribute('aria-label',degreeTarget.string+' 弦 '+degreeTarget.fret+' 品，'+degreeLabels[degreeAnswer]);
+    $('#degree-next').focus();
   };
-  $('#degree-palette').append(button);
-}
-$('#degree-board').innerHTML=renderFretboard('相对音级指板');
-function renderDegrees(check=false){
-  let correctDegrees=0;
-  const hasRoot=degreeRoot!==null;
-  degreeButtons.forEach((button,i)=>{
-    const {string,fret,midi}=degreePositions[i];
-    const value=degreeAnswers.get(i);
-    const isRoot=i===degreeRoot;
-    const correct=value!==undefined && hasRoot && value===(midi-degreePositions[degreeRoot].midi+120)%12;
-    if(correct)correctDegrees++;
-    button.textContent=value===undefined?'·':degreeLabels[value].split(' / ')[0];
-    button.setAttribute('aria-label',string+' 弦 '+fret+' 品，'+(isRoot?'起点 ': '')+
-      (value===undefined?'未填写':degreeLabels[value])+(check && value!==undefined?(correct?'，正确':'，错误'):''));
-    button.dataset.degreeState=isRoot?'root':check && value!==undefined?(correct?'correct':'incorrect'):'';
-  });
-  $('#degree-tools').hidden=!hasRoot;
-  $('#degree-check').disabled=!hasRoot;
-  $('#degree-reset').disabled=!hasRoot;
-  $('#degree-instructions').textContent=hasRoot?'先选音级，再点击指板填入。每高或低一个八度，音级重复。':'点一个弦品设为 1 度。';
-  $('#degree-result').textContent=hasRoot?(check?'正确 '+correctDegrees+' / ':'已填 '+degreeAnswers.size+' / ')+degreePositions.length:'';
-}
-$('#degree-board').querySelectorAll('td button').forEach((button,i)=>{
-  degreeButtons.push(button);
-  button.onclick=()=>{
-    if(degreeRoot===null){
-      degreeRoot=i;
-      degreeAnswers.set(i,0);
-    }else if(i!==degreeRoot){
-      if(degreeBrush===degreeLabels.length)degreeAnswers.delete(i);
-      else degreeAnswers.set(i,degreeBrush);
-    }
-    renderDegrees();
-  };
+  degreePalette.append(button);
 });
-$('#degree-check').onclick=()=>renderDegrees(true);
-$('#degree-reset').onclick=()=>{
-  degreeRoot=null;
-  degreeAnswers.clear();
-  renderDegrees();
-};
-renderDegrees();
+function newDegreeQuestion(){
+  degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
+  degreeTarget=shuffled(degreePositions.filter(position=>position!==degreeRoot && position!==degreeTarget))[0];
+  degreeAnswer=((degreeTarget.midi-degreeRoot.midi)%12+12)%12;
+  $('#degree-result').textContent='';
+  for(const button of degreePalette.children){
+    button.disabled=false;
+    button.classList.remove('correct','incorrect');
+  }
+  $('#degree-instructions').textContent=degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 1 度。'+
+    degreeTarget.string+' 弦 '+degreeTarget.fret+' 品是几度？';
+  const board=$('#degree-board');
+  board.innerHTML=renderFretboard('相对音级指板',(string,fret)=>{
+    if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:'1',text:'根音 1 度'};
+    if(string===degreeTarget.string && fret===degreeTarget.fret)return {symbol:'?',text:'待猜音级'};
+  });
+  const root=board.querySelector('.fret-key[data-string="'+degreeRoot.string+'"][data-fret="'+degreeRoot.fret+'"]');
+  const target=board.querySelector('.fret-key[data-string="'+degreeTarget.string+'"][data-fret="'+degreeTarget.fret+'"]');
+  root.dataset.degreeState='root';
+  target.dataset.degreeState='target';
+  const scroller=board.querySelector('.fret-scroll');
+  scroller.scrollLeft=Math.max(0,target.parentElement.offsetLeft-scroller.clientWidth/2);
+}
+$('#degree-next').onclick=()=>newDegreeQuestion();
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
   if(!activeModule || isFindMode() || activeModule==='degrees')return;
@@ -881,7 +869,8 @@ function selectModule(module,withSound=true){
   $('#question').hidden=degrees;
   $('.stats').hidden=degrees;
   $('.accuracy').hidden=degrees;
-  if(!degrees)newQuestion(withSound);
+  if(degrees)newDegreeQuestion();
+  else newQuestion(withSound);
 }
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
