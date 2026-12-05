@@ -815,7 +815,7 @@ degreeLabels.forEach((label,i)=>{
     button.classList.add('incorrect');
     degreePalette.children[degreeAnswer].classList.add('correct');
     for(const position of degreePositions){
-      if(position===degreeRoot || (position.midi-degreeTarget.midi)%12!==0)continue;
+      if(position===degreeRoot)continue;
       revealDegreePosition(position);
     }
     $('#degree-next').focus();
@@ -824,11 +824,13 @@ degreeLabels.forEach((label,i)=>{
 });
 function revealDegreePosition(position){
   const marker=$('#degree-board .fret-key[data-string="'+position.string+'"][data-fret="'+position.fret+'"]');
-  if(position!==degreeTarget)marker.dataset.degreeState='octave';
-  const degreeOctave=Math.floor((position.midi-degreeRoot.midi)/12);
+  const distance=position.midi-degreeRoot.midi;
+  const degreeOctave=Math.floor(distance/12);
+  const degree=distance-degreeOctave*12;
+  if(position!==degreeTarget && degree===degreeAnswer)marker.dataset.degreeState='octave';
   const number=document.createElement('span');
   number.className='degree-number';
-  number.textContent=degreeLabels[degreeAnswer].split(' / ')[0];
+  number.textContent=degreeLabels[degree].split(' / ')[0];
   if(degreeOctave!==0){
     const dots=document.createElement('span');
     dots.className=degreeOctave>0?'degree-dots above':'degree-dots below';
@@ -838,7 +840,7 @@ function revealDegreePosition(position){
   }
   marker.replaceChildren(number);
   const octaveText=degreeOctave===0?'': '，'+(degreeOctave>0?'高':'低')+Math.abs(degreeOctave)+'个八度';
-  marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degreeAnswer]+octaveText);
+  marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
 }
 function newDegreeQuestion(){
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
