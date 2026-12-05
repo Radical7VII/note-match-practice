@@ -268,7 +268,7 @@ button:disabled { cursor: default; }
 #listen { display: inline-flex; align-items: center; gap: 7px; color: var(--accent-text); }
 #listen svg { width: 17px; height: 17px; }
 #skip { border-color: transparent; color: var(--muted); }
-#next { margin-left: auto; padding-inline: 18px; border-color: var(--accent-edge); border-bottom-width: 4px; background: var(--accent); color: var(--accent-on); }
+#next { margin-left: auto; }
 details { border-top: 1px solid var(--line); padding: 6px 0; }
 details:last-child { border-bottom: 1px solid var(--line); }
 summary { padding: 8px 0; cursor: pointer; color: var(--muted); font-size: .9375rem; font-weight: 690; }
@@ -338,7 +338,6 @@ details .fretboard { margin-bottom: 8px; }
 @media (hover: hover) {
   button:where(:hover:not(:disabled)) { border-color: var(--hover-edge); background: var(--surface); }
   .choices button:hover:not(:disabled), .octave-buttons button:hover:not(:disabled) { border-color: var(--hover-edge); }
-  #next:hover { background: var(--accent-hover); }
 }
 @media (max-width: 520px) {
   :root { scroll-padding-bottom: 76px; }
@@ -392,8 +391,7 @@ details .fretboard { margin-bottom: 8px; }
   }
 }
 #degree-board .fret-key[data-degree-state=revealed]{background:#5035d1;color:#fff}
-#degree-next{
-  width:100%;
+#next,#degree-next{
   min-height:52px;
   padding:12px 20px;
   border:1px solid #2d642d;
@@ -404,8 +402,9 @@ details .fretboard { margin-bottom: 8px; }
   font-size:1.125rem;
   font-weight:800;
 }
-#degree-next:hover{background:#326733}
-#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
+#degree-next{width:100%}
+#next:hover,#degree-next:hover{background:#326733}
+#next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -440,7 +439,7 @@ details .fretboard { margin-bottom: 8px; }
   <div class="actions">
     <button id="listen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4.2 4.2 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg>播放题目音</button>
     <button id="skip">跳过</button>
-    <button id="next" hidden>下一题</button>
+    <button id="next" hidden>继续</button>
   </div>
   <p id="audio-error" role="status" hidden>吉他音频播放失败，请再试一次。</p>
 </div></div>
@@ -461,7 +460,7 @@ details .fretboard { margin-bottom: 8px; }
 </div>
 <div class="fretboard" id="degree-board"></div>
 <div class="quiz degree-controls">
-<button id="degree-next" type="button" aria-keyshortcuts="Space">继续（空格）</button>
+<button id="degree-next" type="button" aria-keyshortcuts="Space">继续</button>
 </div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
