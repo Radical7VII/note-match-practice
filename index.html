@@ -392,6 +392,20 @@ details .fretboard { margin-bottom: 8px; }
   }
 }
 #degree-board .fret-key[data-degree-state=revealed]{background:#5035d1;color:#fff}
+#degree-next{
+  width:100%;
+  min-height:52px;
+  padding:12px 20px;
+  border:1px solid #2d642d;
+  border-radius:14px;
+  background:#39743a;
+  box-shadow:0 3px 0 #245125;
+  color:#fff;
+  font-size:1.125rem;
+  font-weight:800;
+}
+#degree-next:hover{background:#326733}
+#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -447,7 +461,7 @@ details .fretboard { margin-bottom: 8px; }
 </div>
 <div class="fretboard" id="degree-board"></div>
 <div class="quiz degree-controls">
-<button id="degree-next">下一题</button>
+<button id="degree-next" type="button">继续</button>
 </div>
 </section>
 <details id="scale-reference" hidden><summary>查看 C 大调指板对照表</summary><small>1 = C。每格标出音名和音阶级数，空白处为 C 大调音阶以外的音。</small><div class="fretboard" id="scale-board"></div></details>
