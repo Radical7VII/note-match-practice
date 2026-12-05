@@ -869,17 +869,24 @@ degreeLabels.forEach((label,i)=>{
     degreePalette.children[degreeAnswer].classList.add('correct');
     for(const position of degreePositions){
       if(position===degreeRoot)continue;
-      revealDegreePosition(position);
+      revealDegreePosition(position,{naturalOnly:true});
     }
     $('#degree-next').focus();
   };
   degreePalette.append(button);
 });
-function revealDegreePosition(position){
+function revealDegreePosition(position,{naturalOnly=false}={}){
   const marker=$('#degree-board .fret-key[data-string="'+position.string+'"][data-fret="'+position.fret+'"]');
   const distance=position.midi-degreeRoot.midi;
   const degreeOctave=Math.floor(distance/12);
   const degree=distance-degreeOctave*12;
+  if(naturalOnly && degreeLabels[degree].includes(' / ')){
+    if(position===degreeTarget){
+      marker.textContent='';
+      marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品');
+    }
+    return;
+  }
   if(position===degreeTarget)marker.dataset.degreeState='revealed';
   else if(degree===degreeAnswer)marker.dataset.degreeState='octave';
   const number=document.createElement('span');
