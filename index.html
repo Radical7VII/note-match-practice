@@ -894,9 +894,14 @@ function revealDegreePosition(position,{naturalOnly=false}={}){
   }
   if(position===degreeTarget)marker.dataset.degreeState='revealed';
   else if(degree===degreeAnswer)marker.dataset.degreeState='octave';
+  marker.replaceChildren(renderDegreeNumber(degreeLabels[degree].split(' / ')[0],degreeOctave));
+  const octaveText=degreeOctave===0?'': '，'+(degreeOctave>0?'高':'低')+Math.abs(degreeOctave)+'个八度';
+  marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
+}
+function renderDegreeNumber(label,degreeOctave){
   const number=document.createElement('span');
   number.className='degree-number';
-  number.textContent=degreeLabels[degree].split(' / ')[0];
+  number.textContent=label;
   if(degreeOctave!==0){
     const dots=document.createElement('span');
     dots.className=degreeOctave>0?'degree-dots above':'degree-dots below';
@@ -904,19 +909,18 @@ function revealDegreePosition(position,{naturalOnly=false}={}){
     dots.textContent=Array(Math.abs(degreeOctave)).fill('•').join('\n');
     number.append(dots);
   }
-  marker.replaceChildren(number);
-  const octaveText=degreeOctave===0?'': '，'+(degreeOctave>0?'高':'低')+Math.abs(degreeOctave)+'个八度';
-  marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
+  return number;
 }
 const degreeBoard=$('#degree-board');
 const isOctavePractice=()=>activeModule==='octave-practice';
 let octavesRemaining=new Set();
 let octaveTargetCount=0;
+let octaveDegreeLabel;
 const degreePositionKey=(string,fret)=>string+':'+fret;
 function newOctaveQuestion(){
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
   const label=shuffled(degreeLabels)[0];
-  const shortLabel=label.split(' / ')[0];
+  octaveDegreeLabel=label.split(' / ')[0];
   octavesRemaining=new Set(degreePositions
     .filter(position=>position.midi!==degreeRoot.midi && (position.midi-degreeRoot.midi)%12===0)
     .map(position=>degreePositionKey(position.string,position.fret)));
@@ -924,7 +928,7 @@ function newOctaveQuestion(){
   $('#degree-instructions').textContent=degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 '+label+'。找出与它相差整八度的所有位置。';
   $('#degree-result').textContent='';
   degreeBoard.innerHTML=renderFretboard('八度音练习',(string,fret)=>{
-    if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:shortLabel,text:'已知音级 '+label};
+    if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:octaveDegreeLabel,text:'已知音级 '+label};
   },{grading:true,legend:'<p class="find-status" id="octave-progress" role="status"></p>'});
   const root=degreeBoard.querySelector('.fret-key[data-string="'+degreeRoot.string+'"][data-fret="'+degreeRoot.fret+'"]');
   root.dataset.degreeState='root';
@@ -935,8 +939,10 @@ function updateOctaveProgress(){
 }
 function markOctaveFret(button,state){
   const midi=tuning[Number(button.dataset.string)]+Number(button.dataset.fret);
-  const label=pitches[midi%12]+octaveOf(midi);
-  markFret(button,state,label,'八度音 '+label);
+  const octave=(midi-degreeRoot.midi)/12;
+  const direction=octave>0?'高':'低';
+  markFret(button,state,'','简谱 '+octaveDegreeLabel+'，'+direction+Math.abs(octave)+'个八度');
+  button.replaceChildren(renderDegreeNumber(octaveDegreeLabel,octave));
 }
 function showOctaveMistake(){
   $('#degree-result').textContent='本题还有 '+octavesRemaining.size+' 个位置，已在指板上标出。';
