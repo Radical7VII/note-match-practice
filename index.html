@@ -414,7 +414,7 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#fretboard" data-module="guitar">吉他指板</a>
   <a href="#same-note" data-module="find">同音异弦</a>
   <a href="#relative-degrees" data-module="degrees">相对音级</a>
-  <a href="#same-degree" data-module="same-degree">找所有同音级</a>
+  <a href="#octave-practice" data-module="octave-practice">八度音练习</a>
 </nav>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
@@ -908,62 +908,62 @@ function revealDegreePosition(position,{naturalOnly=false}={}){
   marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
 }
 const degreeBoard=$('#degree-board');
-const isSameDegreeMode=()=>activeModule==='same-degree';
-let sameDegreeRemaining=new Set();
-let sameDegreeTotal=0;
+const isOctavePractice=()=>activeModule==='octave-practice';
+let octavesRemaining=new Set();
+let octaveTargetCount=0;
 const degreePositionKey=(string,fret)=>string+':'+fret;
-function newSameDegreeQuestion(){
+function newOctaveQuestion(){
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
   const label=shuffled(degreeLabels)[0];
   const shortLabel=label.split(' / ')[0];
-  sameDegreeRemaining=new Set(degreePositions
-    .filter(position=>position!==degreeRoot && (position.midi-degreeRoot.midi)%12===0)
+  octavesRemaining=new Set(degreePositions
+    .filter(position=>position.midi!==degreeRoot.midi && (position.midi-degreeRoot.midi)%12===0)
     .map(position=>degreePositionKey(position.string,position.fret)));
-  sameDegreeTotal=sameDegreeRemaining.size;
-  $('#degree-instructions').textContent=degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 '+label+'。找出其他所有同音级的位置。';
+  octaveTargetCount=octavesRemaining.size;
+  $('#degree-instructions').textContent=degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 '+label+'。找出与它相差整八度的所有位置。';
   $('#degree-result').textContent='';
-  degreeBoard.innerHTML=renderFretboard('找所有同音级',(string,fret)=>{
+  degreeBoard.innerHTML=renderFretboard('八度音练习',(string,fret)=>{
     if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:shortLabel,text:'已知音级 '+label};
-  },{grading:true,legend:'<p class="find-status" id="same-degree-progress" role="status"></p>'});
+  },{grading:true,legend:'<p class="find-status" id="octave-progress" role="status"></p>'});
   const root=degreeBoard.querySelector('.fret-key[data-string="'+degreeRoot.string+'"][data-fret="'+degreeRoot.fret+'"]');
   root.dataset.degreeState='root';
-  updateSameDegreeProgress();
+  updateOctaveProgress();
 }
-function updateSameDegreeProgress(){
-  $('#same-degree-progress').textContent='已找到 '+(sameDegreeTotal-sameDegreeRemaining.size)+' / '+sameDegreeTotal+' 个位置';
+function updateOctaveProgress(){
+  $('#octave-progress').textContent='已找到 '+(octaveTargetCount-octavesRemaining.size)+' / '+octaveTargetCount+' 个位置';
 }
-function showSameDegreeMistake(){
-  $('#degree-result').textContent='本题还有 '+sameDegreeRemaining.size+' 个位置，已在指板上标出。';
+function showOctaveMistake(){
+  $('#degree-result').textContent='本题还有 '+octavesRemaining.size+' 个位置，已在指板上标出。';
   for(const button of degreeBoard.querySelectorAll('.fret-key')){
-    if(sameDegreeRemaining.has(degreePositionKey(button.dataset.string,button.dataset.fret))){
-      markFret(button,'revealed','✓','同音级位置');
+    if(octavesRemaining.has(degreePositionKey(button.dataset.string,button.dataset.fret))){
+      markFret(button,'revealed','✓','八度音位置');
     }
   }
   $('#degree-next').focus();
 }
 degreeBoard.addEventListener('click',event=>{
-  if(!isSameDegreeMode() || $('#degree-result').textContent)return;
+  if(!isOctavePractice() || $('#degree-result').textContent)return;
   const button=event.target.closest('.fret-key');
   if(!button || button.dataset.degreeState==='root' || button.classList.contains('found'))return;
   const key=degreePositionKey(button.dataset.string,button.dataset.fret);
-  if(!sameDegreeRemaining.delete(key)){
+  if(!octavesRemaining.delete(key)){
     markFret(button,'missed','×','品位不对');
-    showSameDegreeMistake();
+    showOctaveMistake();
     return;
   }
-  markFret(button,'found','✓','同音级位置');
-  updateSameDegreeProgress();
-  if(!sameDegreeRemaining.size){
-    $('#degree-result').textContent='答对了！所有同音级都找齐了。';
+  markFret(button,'found','✓','八度音位置');
+  updateOctaveProgress();
+  if(!octavesRemaining.size){
+    $('#degree-result').textContent='答对了！所有八度音都找齐了。';
     playCorrectSound();
     advanceTimer=setTimeout(newDegreeQuestion,700);
   }
 });
 function newDegreeQuestion(){
   clearTimeout(advanceTimer);
-  $('#degree-tools').hidden=isSameDegreeMode();
-  if(isSameDegreeMode()){
-    newSameDegreeQuestion();
+  $('#degree-tools').hidden=isOctavePractice();
+  if(isOctavePractice()){
+    newOctaveQuestion();
     return;
   }
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
@@ -991,13 +991,13 @@ function newDegreeQuestion(){
 }
 $('#degree-next').onclick=()=>{
   if($('#degree-result').textContent)newDegreeQuestion();
-  else if(isSameDegreeMode())showSameDegreeMistake();
+  else if(isOctavePractice())showOctaveMistake();
   else showDegreeMistake();
 };
 document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
   if($('#practice-view').hidden || event.target.closest('input, textarea, select, [contenteditable]'))return;
-  const continuingDegrees=activeModule==='degrees' || isSameDegreeMode();
+  const continuingDegrees=activeModule==='degrees' || isOctavePractice();
   const button=continuingDegrees?$('#degree-next'):$('#next');
   if(button.hidden || button.disabled || button.closest('[hidden]'))return;
   event.preventDefault();
@@ -1005,7 +1005,7 @@ document.addEventListener('keydown',event=>{
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || isFindMode() || activeModule==='degrees' || isSameDegreeMode())return;
+  if(!activeModule || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -1030,7 +1030,7 @@ function selectModule(module,withSound=true){
   $('#scale-reference').hidden=solfege;
   $('#interval-hint').hidden=solfege;
   resetScore();
-  const degrees=module==='degrees' || isSameDegreeMode();
+  const degrees=module==='degrees' || isOctavePractice();
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
   $('#question').hidden=degrees;
@@ -1041,7 +1041,8 @@ function selectModule(module,withSound=true){
 }
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
-  selectModule(match?.dataset.module ?? 'solfege',withSound);
+  const fallback=location.hash==='#same-degree'?'octave-practice':'solfege';
+  selectModule(match?.dataset.module ?? fallback,withSound);
 }
 for(const link of moduleLinks){
   link.onclick=event=>{
