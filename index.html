@@ -405,6 +405,9 @@ details .fretboard { margin-bottom: 8px; }
 #degree-next{width:100%}
 #next:hover,#degree-next:hover{background:#326733}
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
+.mic-input{display:grid;grid-template-columns:auto minmax(60px,1fr) 5rem;align-items:center;gap:10px;margin:0 12px 12px;font-size:.875rem}
+#mic-level{width:100%;height:1.1rem;accent-color:var(--accent)}
+#mic-level-value{text-align:right;font-variant-numeric:tabular-nums}
 #mic-board table{min-width:0}
 #mic-board th:first-child{width:2.5rem}
 #mic-board th{font-size:.8rem}
@@ -467,6 +470,11 @@ details .fretboard { margin-bottom: 8px; }
   <div class="quiz degree-controls">
     <button id="mic-toggle" type="button" aria-pressed="false">开启麦克风</button>
     <p id="mic-status" role="status">开启后，请一次弹一根弦。</p>
+  </div>
+  <div class="mic-input" id="mic-input" hidden>
+    <label for="mic-level">麦克风输入</label>
+    <meter id="mic-level" min="-75" max="0" value="-75"></meter>
+    <span id="mic-level-value" aria-hidden="true">—</span>
   </div>
   <div class="fretboard" id="mic-board"></div>
 </section>
@@ -964,6 +972,8 @@ document.addEventListener('keydown',event=>{
 const micButton=$('#mic-toggle');
 const micStatus=$('#mic-status');
 const micBoard=$('#mic-board');
+const micLevel=$('#mic-level');
+const micLevelValue=$('#mic-level-value');
 micBoard.innerHTML=renderFretboard('听音指板');
 const micPositions=new Map();
 for(const cell of micBoard.querySelectorAll('.fret-key')){
@@ -982,13 +992,15 @@ function lightPitch(pitch){
 }
 
 // Find the fundamental period using the normalized YIN difference function.
+function microphoneLevel(samples){
+  let power=0;
+  for(const sample of samples)power+=sample*sample;
+  return Math.max(-75,Math.round(10*Math.log10(power/samples.length)));
+}
 function detectGuitarPitch(samples,sampleRate,differences){
   const minLag=Math.floor(sampleRate/700);
   const maxLag=Math.ceil(sampleRate/75);
   const windowSize=samples.length-maxLag;
-  let power=0;
-  for(const sample of samples)power+=sample*sample;
-  if(power/samples.length<0.000008)return null;
   let sum=0;
   let candidate=0;
   differences[0]=1;
@@ -1008,7 +1020,7 @@ function detectGuitarPitch(samples,sampleRate,differences){
       const offset=0.5*(before-after)/(before-2*middle+after || 1);
       return Math.round(69+12*Math.log2(sampleRate/(candidate+offset)/440));
     }
-    if(differences[lag]<0.16)candidate=lag;
+    if(differences[lag]<0.20)candidate=lag;
   }
   return null;
 }
@@ -1020,6 +1032,9 @@ function stopMicrophone(){
   session.stream?.getTracks().forEach(track=>track.stop());
   session.context?.close().catch(()=>{});
   lightPitch(null);
+  micLevel.value=-75;
+  micLevelValue.textContent='—';
+  $('#mic-input').hidden=true;
   micButton.textContent='开启麦克风';
   micButton.setAttribute('aria-pressed','false');
   micStatus.textContent='麦克风已关闭。';
@@ -1048,23 +1063,36 @@ micButton.onclick=async ()=>{
     if(micSession!==session)return;
     const analyser=context.createAnalyser();
     analyser.fftSize=context.sampleRate>96000?8192:4096;
-    context.createMediaStreamSource(stream).connect(analyser);
+    const silentOutput=context.createGain();
+    silentOutput.gain.value=0;
+    context.createMediaStreamSource(stream).connect(analyser).connect(silentOutput).connect(context.destination);
+    $('#mic-input').hidden=false;
     stream.getAudioTracks().forEach(track=>track.addEventListener('ended',()=>{
       if(micSession===session)stopMicrophone();
     }));
     const samples=new Float32Array(analyser.fftSize);
     const differences=new Float32Array(Math.ceil(context.sampleRate/75)+1);
     let previousPitch=null;
-    let lastHeard=0;
+    let lastHeard=-Infinity;
+    let lastInput=-Infinity;
     session.timer=setInterval(()=>{
       analyser.getFloatTimeDomainData(samples);
-      const pitch=detectGuitarPitch(samples,context.sampleRate,differences);
+      const now=performance.now();
+      const level=microphoneLevel(samples);
+      micLevel.value=level;
+      micLevelValue.textContent=level+' dBFS';
+      if(level>=-58)lastInput=now;
+      const pitch=level>=-58?detectGuitarPitch(samples,context.sampleRate,differences):null;
       if(micPositions.has(pitch) && pitch===previousPitch){
-        lastHeard=performance.now();
+        lastHeard=now;
         lightPitch(pitch);
-      }else if(performance.now()-lastHeard>210){
+      }else if(now-lastHeard>210){
         lightPitch(null);
       }
+      const status=litPitch!=null?'已识别，指板已点亮。':now-lastInput<450
+        ?'收到声音，暂未识别稳定的指板音高。'
+        :'麦克风已开启，暂未收到明显声音。';
+      if(micStatus.textContent!==status)micStatus.textContent=status;
       previousPitch=pitch;
     },65);
     micStatus.textContent='正在听，请一次弹一个音。';
