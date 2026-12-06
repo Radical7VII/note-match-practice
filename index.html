@@ -440,7 +440,7 @@ details .fretboard { margin-bottom: 8px; }
   <div class="actions">
     <button id="listen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15 9a4.2 4.2 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg>播放题目音</button>
     <button id="skip">跳过</button>
-    <button id="next" hidden>继续</button>
+    <button id="next" type="button" aria-keyshortcuts="Space" hidden>继续</button>
   </div>
   <p id="audio-error" role="status" hidden>吉他音频播放失败，请再试一次。</p>
 </div></div>
@@ -996,9 +996,12 @@ $('#degree-next').onclick=()=>{
 };
 document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
-  if((activeModule!=='degrees' && !isSameDegreeMode()) || $('#practice-view').hidden || !$('#degree-result').textContent)return;
+  if($('#practice-view').hidden || event.target.closest('input, textarea, select, [contenteditable]'))return;
+  const continuingDegrees=activeModule==='degrees' || isSameDegreeMode();
+  const button=continuingDegrees?$('#degree-next'):$('#next');
+  if(button.hidden || button.disabled || button.closest('[hidden]'))return;
   event.preventDefault();
-  if(!event.repeat)newDegreeQuestion();
+  if(!event.repeat)button.click();
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
