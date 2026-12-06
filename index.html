@@ -1000,38 +1000,10 @@ function lightPitch(pitch){
   }
 }
 
-// Find the fundamental period using the normalized YIN difference function.
 function microphoneLevel(samples){
   let power=0;
   for(const sample of samples)power+=sample*sample;
   return Math.max(-75,Math.round(10*Math.log10(power/samples.length)));
-}
-function detectGuitarPitch(samples,sampleRate,differences){
-  const minLag=Math.floor(sampleRate/700);
-  const maxLag=Math.ceil(sampleRate/75);
-  const windowSize=samples.length-maxLag;
-  let sum=0;
-  let candidate=0;
-  differences[0]=1;
-  for(let lag=1;lag<=maxLag;lag++){
-    let difference=0;
-    for(let i=0;i<windowSize;i++){
-      const delta=samples[i]-samples[i+lag];
-      difference+=delta*delta;
-    }
-    sum+=difference;
-    differences[lag]=sum?difference*lag/sum:1;
-    if(lag<=minLag)continue;
-    if(candidate===lag-1 && differences[lag]>=differences[candidate]){
-      const before=differences[candidate-1];
-      const middle=differences[candidate];
-      const after=differences[candidate+1];
-      const offset=0.5*(before-after)/(before-2*middle+after || 1);
-      return Math.round(69+12*Math.log2(sampleRate/(candidate+offset)/440));
-    }
-    if(differences[lag]<0.20)candidate=lag;
-  }
-  return null;
 }
 function stopMicrophone(){
   const session=micSession;
@@ -1066,6 +1038,8 @@ micButton.onclick=async ()=>{
     });
     if(micSession!==session){stream.getTracks().forEach(track=>track.stop());return;}
     session.stream=stream;
+    const {PitchDetector}=await import('./vendor/pitchy-4.1.0.mjs');
+    if(micSession!==session)return;
     session.context=new Audio();
     const context=session.context;
     await context.resume();
@@ -1080,7 +1054,7 @@ micButton.onclick=async ()=>{
       if(micSession===session)stopMicrophone();
     }));
     const samples=new Float32Array(analyser.fftSize);
-    const differences=new Float32Array(Math.ceil(context.sampleRate/75)+1);
+    const detector=PitchDetector.forFloat32Array(samples.length);
     let previousPitch=null;
     let lastHeard=-Infinity;
     let lastInput=-Infinity;
@@ -1090,8 +1064,11 @@ micButton.onclick=async ()=>{
       const level=microphoneLevel(samples);
       micLevel.value=level;
       micLevelValue.textContent=level+' dBFS';
-      if(level>=-58)lastInput=now;
-      const pitch=level>=-58?detectGuitarPitch(samples,context.sampleRate,differences):null;
+      if(level>=-70)lastInput=now;
+      const [frequency,clarity]=level>=-70?detector.findPitch(samples,context.sampleRate):[0,0];
+      const pitch=clarity>=0.8 && frequency>0
+        ?Math.round(69+12*Math.log2(frequency/440))
+        :null;
       if(micPitches.has(pitch) && pitch===previousPitch){
         lastHeard=now;
         lightPitch(pitch);
@@ -1103,7 +1080,7 @@ micButton.onclick=async ()=>{
         :'麦克风已开启，暂未收到明显声音。';
       if(micStatus.textContent!==status)micStatus.textContent=status;
       previousPitch=pitch;
-    },65);
+    },45);
     micStatus.textContent='正在听，请一次弹一个音。';
   }catch(error){
     if(micSession!==session)return;
