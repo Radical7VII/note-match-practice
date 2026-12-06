@@ -405,6 +405,7 @@ details .fretboard { margin-bottom: 8px; }
 #degree-next{width:100%}
 #next:hover,#degree-next:hover{background:#326733}
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
+.octave-answer-board .fret-pick:is(.found,.revealed){background:#246445;color:#fff;font-weight:700}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -932,11 +933,16 @@ function newOctaveQuestion(){
 function updateOctaveProgress(){
   $('#octave-progress').textContent='已找到 '+(octaveTargetCount-octavesRemaining.size)+' / '+octaveTargetCount+' 个位置';
 }
+function markOctaveFret(button,state){
+  const midi=tuning[Number(button.dataset.string)]+Number(button.dataset.fret);
+  const label=pitches[midi%12]+octaveOf(midi);
+  markFret(button,state,label,'八度音 '+label);
+}
 function showOctaveMistake(){
   $('#degree-result').textContent='本题还有 '+octavesRemaining.size+' 个位置，已在指板上标出。';
   for(const button of degreeBoard.querySelectorAll('.fret-key')){
     if(octavesRemaining.has(degreePositionKey(button.dataset.string,button.dataset.fret))){
-      markFret(button,'revealed','✓','八度音位置');
+      markOctaveFret(button,'revealed');
     }
   }
   $('#degree-next').focus();
@@ -947,11 +953,11 @@ degreeBoard.addEventListener('click',event=>{
   if(!button || button.dataset.degreeState==='root' || button.classList.contains('found'))return;
   const key=degreePositionKey(button.dataset.string,button.dataset.fret);
   if(!octavesRemaining.delete(key)){
-    markFret(button,'missed','×','品位不对');
-    showOctaveMistake();
+    if(!button.classList.contains('missed'))markFret(button,'missed','×','品位不对');
+    updateOctaveProgress();
     return;
   }
-  markFret(button,'found','✓','八度音位置');
+  markOctaveFret(button,'found');
   updateOctaveProgress();
   if(!octavesRemaining.size){
     $('#degree-result').textContent='答对了！所有八度音都找齐了。';
@@ -962,6 +968,7 @@ degreeBoard.addEventListener('click',event=>{
 function newDegreeQuestion(){
   clearTimeout(advanceTimer);
   $('#degree-tools').hidden=isOctavePractice();
+  degreeBoard.classList.toggle('octave-answer-board',isOctavePractice());
   if(isOctavePractice()){
     newOctaveQuestion();
     return;
