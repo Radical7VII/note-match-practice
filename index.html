@@ -412,14 +412,18 @@ details .fretboard { margin-bottom: 8px; }
 #mic-board th:first-child{width:2.5rem}
 #mic-board th{font-size:.8rem}
 #mic-board .fret-key{display:grid;pointer-events:none}
-#mic-board .fret-key.detected::after{
+.fret-key.detected::after{
   content:'';
-  width:min(70%,1.35rem);
+  position:absolute;
+  top:3px;
+  right:3px;
+  width:.55rem;
   aspect-ratio:1;
   border-radius:50%;
   background:var(--accent);
   box-shadow:0 0 0 2px var(--accent-line);
 }
+#mic-board .fret-key.detected::after{position:static;width:min(70%,1.35rem)}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -431,6 +435,17 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#relative-degrees" data-module="degrees">相对音级</a>
   <a href="#listen-fretboard" data-module="listen">听音指板</a>
 </nav>
+<div id="mic-controls" role="group" aria-label="指板麦克风" hidden>
+  <div class="quiz degree-controls">
+    <button id="mic-toggle" type="button" aria-pressed="false">开启麦克风</button>
+    <p id="mic-status" role="status">开启后，请一次弹一根弦。</p>
+  </div>
+  <div class="mic-input" id="mic-input" hidden>
+    <label for="mic-level">麦克风输入</label>
+    <meter id="mic-level" min="-75" max="0" value="-75"></meter>
+    <span id="mic-level-value" aria-hidden="true">—</span>
+  </div>
+</div>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
   <span id="challenge-clock" role="timer" hidden></span>
@@ -467,15 +482,6 @@ details .fretboard { margin-bottom: 8px; }
   <div class="result-actions"><button id="restart-challenge" class="challenge-action" type="button">再挑战 60 秒</button><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
 </section>
 <section id="listen-practice" aria-label="听音指板" hidden>
-  <div class="quiz degree-controls">
-    <button id="mic-toggle" type="button" aria-pressed="false">开启麦克风</button>
-    <p id="mic-status" role="status">开启后，请一次弹一根弦。</p>
-  </div>
-  <div class="mic-input" id="mic-input" hidden>
-    <label for="mic-level">麦克风输入</label>
-    <meter id="mic-level" min="-75" max="0" value="-75"></meter>
-    <span id="mic-level-value" aria-hidden="true">—</span>
-  </div>
   <div class="fretboard" id="mic-board"></div>
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
@@ -626,6 +632,7 @@ function chooseQuestion(items,keyOf,missed){
   return shuffled(due.length?due:items)[0];
 }
 const fretRange=fret=>fret<=6?'low':'high';
+let litPitch;
 function renderFretboard(label, marker, {grading=false,legend=''}={}){
   return '<div class="fret-scroll" tabindex="0" aria-label="横向滚动查看'+label+'"><table aria-label="'+label+'"><thead><tr><th scope="col">弦 / 品</th>'+
     frets.map(fret=>'<th scope="col" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
@@ -636,8 +643,10 @@ function renderFretboard(label, marker, {grading=false,legend=''}={}){
         const {symbol='',text=''}=marker?.(string,fret) ?? {};
         const address=string+' 弦 '+fret+' 品';
         const tabIndex=string===1 && fret===0?0:-1;
+        const midiPitch=tuning[string]+fret;
+        const detected=midiPitch===litPitch?' detected':'';
         return '<td data-range="'+fretRange(fret)+'"'+(inlay?' class="inlay"':'')+'>'+
-          '<button type="button" class="fret-key'+(grading?' fret-pick':'')+'" data-string="'+string+'" data-fret="'+fret+
+          '<button type="button" class="fret-key'+(grading?' fret-pick':'')+detected+'" data-midi="'+midiPitch+'" data-string="'+string+'" data-fret="'+fret+
           '" tabindex="'+tabIndex+'" aria-label="'+address+(text?'，'+text:'')+'">'+symbol+'</button></td>';
       }).join('')+'</tr>').join('')+'</tbody></table></div>'+legend;
 }
@@ -975,20 +984,20 @@ const micBoard=$('#mic-board');
 const micLevel=$('#mic-level');
 const micLevelValue=$('#mic-level-value');
 micBoard.innerHTML=renderFretboard('听音指板');
-const micPositions=new Map();
+const micPitches=new Set();
 for(const cell of micBoard.querySelectorAll('.fret-key')){
   cell.disabled=true;
   cell.tabIndex=-1;
-  const note=tuning[Number(cell.dataset.string)]+Number(cell.dataset.fret);
-  if(!micPositions.has(note))micPositions.set(note,[]);
-  micPositions.get(note).push(cell);
+  micPitches.add(Number(cell.dataset.midi));
 }
-let micSession, litPitch;
+let micSession;
 function lightPitch(pitch){
   if(pitch===litPitch)return;
-  for(const cell of micPositions.get(litPitch) ?? [])cell.classList.remove('detected');
+  for(const cell of document.querySelectorAll('.fret-key.detected'))cell.classList.remove('detected');
   litPitch=pitch;
-  for(const cell of micPositions.get(pitch) ?? [])cell.classList.add('detected');
+  if(pitch!=null){
+    for(const cell of document.querySelectorAll('.fret-key[data-midi="'+pitch+'"]'))cell.classList.add('detected');
+  }
 }
 
 // Find the fundamental period using the normalized YIN difference function.
@@ -1083,7 +1092,7 @@ micButton.onclick=async ()=>{
       micLevelValue.textContent=level+' dBFS';
       if(level>=-58)lastInput=now;
       const pitch=level>=-58?detectGuitarPitch(samples,context.sampleRate,differences):null;
-      if(micPositions.has(pitch) && pitch===previousPitch){
+      if(micPitches.has(pitch) && pitch===previousPitch){
         lastHeard=now;
         lightPitch(pitch);
       }else if(now-lastHeard>210){
@@ -1138,6 +1147,7 @@ function selectModule(module,withSound=true){
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
   $('#listen-practice').hidden=!listening;
+  $('#mic-controls').hidden=solfege;
   $('#question').hidden=degrees || listening;
   $('.stats').hidden=degrees || listening;
   $('.accuracy').hidden=degrees || listening;
