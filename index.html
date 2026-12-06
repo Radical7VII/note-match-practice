@@ -405,7 +405,6 @@ details .fretboard { margin-bottom: 8px; }
 #degree-next{width:100%}
 #next:hover,#degree-next:hover{background:#326733}
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
-#degree-practice .degree-controls button[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-text)}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -415,6 +414,7 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#fretboard" data-module="guitar">吉他指板</a>
   <a href="#same-note" data-module="find">同音异弦</a>
   <a href="#relative-degrees" data-module="degrees">相对音级</a>
+  <a href="#same-degree" data-module="same-degree">找所有同音级</a>
 </nav>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
@@ -453,10 +453,6 @@ details .fretboard { margin-bottom: 8px; }
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
-<div class="degree-controls" role="group" aria-label="相对音级题型">
-  <button id="degree-guess" type="button" aria-pressed="true">猜音级</button>
-  <button id="degree-find" type="button" aria-pressed="false">找所有同音级</button>
-</div>
 <p id="degree-instructions">以金色标记为 1 度，选择问号位置的相对音级。</p>
 <p id="degree-result" role="status"></p>
 <div id="degree-tools">
@@ -912,7 +908,7 @@ function revealDegreePosition(position,{naturalOnly=false}={}){
   marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
 }
 const degreeBoard=$('#degree-board');
-let findSameDegree=false;
+const isSameDegreeMode=()=>activeModule==='same-degree';
 let sameDegreeRemaining=new Set();
 let sameDegreeTotal=0;
 const degreePositionKey=(string,fret)=>string+':'+fret;
@@ -946,7 +942,7 @@ function showSameDegreeMistake(){
   $('#degree-next').focus();
 }
 degreeBoard.addEventListener('click',event=>{
-  if(!findSameDegree || $('#degree-result').textContent)return;
+  if(!isSameDegreeMode() || $('#degree-result').textContent)return;
   const button=event.target.closest('.fret-key');
   if(!button || button.dataset.degreeState==='root' || button.classList.contains('found'))return;
   const key=degreePositionKey(button.dataset.string,button.dataset.fret);
@@ -963,19 +959,10 @@ degreeBoard.addEventListener('click',event=>{
     advanceTimer=setTimeout(newDegreeQuestion,700);
   }
 });
-function selectDegreeMode(find){
-  if(findSameDegree===find)return;
-  findSameDegree=find;
-  $('#degree-guess').setAttribute('aria-pressed',!find);
-  $('#degree-find').setAttribute('aria-pressed',find);
-  newDegreeQuestion();
-}
-$('#degree-guess').onclick=()=>selectDegreeMode(false);
-$('#degree-find').onclick=()=>selectDegreeMode(true);
 function newDegreeQuestion(){
   clearTimeout(advanceTimer);
-  $('#degree-tools').hidden=findSameDegree;
-  if(findSameDegree){
+  $('#degree-tools').hidden=isSameDegreeMode();
+  if(isSameDegreeMode()){
     newSameDegreeQuestion();
     return;
   }
@@ -1004,18 +991,18 @@ function newDegreeQuestion(){
 }
 $('#degree-next').onclick=()=>{
   if($('#degree-result').textContent)newDegreeQuestion();
-  else if(findSameDegree)showSameDegreeMistake();
+  else if(isSameDegreeMode())showSameDegreeMistake();
   else showDegreeMistake();
 };
 document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
-  if(activeModule!=='degrees' || $('#practice-view').hidden || !$('#degree-result').textContent)return;
+  if((activeModule!=='degrees' && !isSameDegreeMode()) || $('#practice-view').hidden || !$('#degree-result').textContent)return;
   event.preventDefault();
   if(!event.repeat)newDegreeQuestion();
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || isFindMode() || activeModule==='degrees')return;
+  if(!activeModule || isFindMode() || activeModule==='degrees' || isSameDegreeMode())return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -1040,7 +1027,7 @@ function selectModule(module,withSound=true){
   $('#scale-reference').hidden=solfege;
   $('#interval-hint').hidden=solfege;
   resetScore();
-  const degrees=module==='degrees';
+  const degrees=module==='degrees' || isSameDegreeMode();
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
   $('#question').hidden=degrees;
