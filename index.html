@@ -405,6 +405,7 @@ details .fretboard { margin-bottom: 8px; }
 #degree-next{width:100%}
 #next:hover,#degree-next:hover{background:#326733}
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
+#degree-practice .degree-controls button[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-text)}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -452,6 +453,10 @@ details .fretboard { margin-bottom: 8px; }
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
+<div class="degree-controls" role="group" aria-label="相对音级题型">
+  <button id="degree-guess" type="button" aria-pressed="true">猜音级</button>
+  <button id="degree-find" type="button" aria-pressed="false">找所有同音级</button>
+</div>
 <p id="degree-instructions">以金色标记为 1 度，选择问号位置的相对音级。</p>
 <p id="degree-result" role="status"></p>
 <div id="degree-tools">
@@ -906,8 +911,74 @@ function revealDegreePosition(position,{naturalOnly=false}={}){
   const octaveText=degreeOctave===0?'': '，'+(degreeOctave>0?'高':'低')+Math.abs(degreeOctave)+'个八度';
   marker.setAttribute('aria-label',position.string+' 弦 '+position.fret+' 品，'+degreeLabels[degree]+octaveText);
 }
+const degreeBoard=$('#degree-board');
+let findSameDegree=false;
+let sameDegreeRemaining=new Set();
+let sameDegreeTotal=0;
+const degreePositionKey=(string,fret)=>string+':'+fret;
+function newSameDegreeQuestion(){
+  degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
+  const label=shuffled(degreeLabels)[0];
+  const shortLabel=label.split(' / ')[0];
+  sameDegreeRemaining=new Set(degreePositions
+    .filter(position=>position!==degreeRoot && (position.midi-degreeRoot.midi)%12===0)
+    .map(position=>degreePositionKey(position.string,position.fret)));
+  sameDegreeTotal=sameDegreeRemaining.size;
+  $('#degree-instructions').textContent=degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 '+label+'。找出其他所有同音级的位置。';
+  $('#degree-result').textContent='';
+  degreeBoard.innerHTML=renderFretboard('找所有同音级',(string,fret)=>{
+    if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:shortLabel,text:'已知音级 '+label};
+  },{grading:true,legend:'<p class="find-status" id="same-degree-progress" role="status"></p>'});
+  const root=degreeBoard.querySelector('.fret-key[data-string="'+degreeRoot.string+'"][data-fret="'+degreeRoot.fret+'"]');
+  root.dataset.degreeState='root';
+  updateSameDegreeProgress();
+}
+function updateSameDegreeProgress(){
+  $('#same-degree-progress').textContent='已找到 '+(sameDegreeTotal-sameDegreeRemaining.size)+' / '+sameDegreeTotal+' 个位置';
+}
+function showSameDegreeMistake(){
+  $('#degree-result').textContent='本题还有 '+sameDegreeRemaining.size+' 个位置，已在指板上标出。';
+  for(const button of degreeBoard.querySelectorAll('.fret-key')){
+    if(sameDegreeRemaining.has(degreePositionKey(button.dataset.string,button.dataset.fret))){
+      markFret(button,'revealed','✓','同音级位置');
+    }
+  }
+  $('#degree-next').focus();
+}
+degreeBoard.addEventListener('click',event=>{
+  if(!findSameDegree || $('#degree-result').textContent)return;
+  const button=event.target.closest('.fret-key');
+  if(!button || button.dataset.degreeState==='root' || button.classList.contains('found'))return;
+  const key=degreePositionKey(button.dataset.string,button.dataset.fret);
+  if(!sameDegreeRemaining.delete(key)){
+    markFret(button,'missed','×','品位不对');
+    showSameDegreeMistake();
+    return;
+  }
+  markFret(button,'found','✓','同音级位置');
+  updateSameDegreeProgress();
+  if(!sameDegreeRemaining.size){
+    $('#degree-result').textContent='答对了！所有同音级都找齐了。';
+    playCorrectSound();
+    advanceTimer=setTimeout(newDegreeQuestion,700);
+  }
+});
+function selectDegreeMode(find){
+  if(findSameDegree===find)return;
+  findSameDegree=find;
+  $('#degree-guess').setAttribute('aria-pressed',!find);
+  $('#degree-find').setAttribute('aria-pressed',find);
+  newDegreeQuestion();
+}
+$('#degree-guess').onclick=()=>selectDegreeMode(false);
+$('#degree-find').onclick=()=>selectDegreeMode(true);
 function newDegreeQuestion(){
   clearTimeout(advanceTimer);
+  $('#degree-tools').hidden=findSameDegree;
+  if(findSameDegree){
+    newSameDegreeQuestion();
+    return;
+  }
   degreeRoot=shuffled(degreePositions.filter(position=>position!==degreeRoot))[0];
   degreeTarget=shuffled(degreePositions.filter(position=>position!==degreeRoot && position!==degreeTarget))[0];
   const distance=degreeTarget.midi-degreeRoot.midi;
@@ -933,6 +1004,7 @@ function newDegreeQuestion(){
 }
 $('#degree-next').onclick=()=>{
   if($('#degree-result').textContent)newDegreeQuestion();
+  else if(findSameDegree)showSameDegreeMistake();
   else showDegreeMistake();
 };
 document.addEventListener('keydown',event=>{
@@ -1049,7 +1121,7 @@ $('#practice-view').addEventListener('click',event=>{
     const string=Number(button.dataset.string);
     const fret=Number(button.dataset.fret);
     playFret(string,fret);
-    if(button.classList.contains('fret-pick'))pickFret(button,string,fret);
+    if(isFindMode() && button.classList.contains('fret-pick'))pickFret(button,string,fret);
   }
   const range=event.target.closest('[data-find-range]');
   if(range)setFindRange(range.dataset.findRange);
