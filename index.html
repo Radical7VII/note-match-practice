@@ -405,6 +405,18 @@ details .fretboard { margin-bottom: 8px; }
 #degree-next{width:100%}
 #next:hover,#degree-next:hover{background:#326733}
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
+#mic-board table{min-width:0}
+#mic-board th:first-child{width:2.5rem}
+#mic-board th{font-size:.8rem}
+#mic-board .fret-key{display:grid;pointer-events:none}
+#mic-board .fret-key.detected::after{
+  content:'';
+  width:min(70%,1.35rem);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 2px var(--accent-line);
+}
 </style>
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
@@ -414,6 +426,7 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#fretboard" data-module="guitar">吉他指板</a>
   <a href="#same-note" data-module="find">同音异弦</a>
   <a href="#relative-degrees" data-module="degrees">相对音级</a>
+  <a href="#listen-fretboard" data-module="listen">听音指板</a>
 </nav>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
@@ -449,6 +462,13 @@ details .fretboard { margin-bottom: 8px; }
   <p id="challenge-summary"></p>
   <p id="challenge-storage" hidden></p>
   <div class="result-actions"><button id="restart-challenge" class="challenge-action" type="button">再挑战 60 秒</button><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
+</section>
+<section id="listen-practice" aria-label="听音指板" hidden>
+  <div class="quiz degree-controls">
+    <button id="mic-toggle" type="button" aria-pressed="false">开启麦克风</button>
+    <p id="mic-status" role="status">开启后，请一次弹一根弦。</p>
+  </div>
+  <div class="fretboard" id="mic-board"></div>
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
@@ -941,9 +961,125 @@ document.addEventListener('keydown',event=>{
   event.preventDefault();
   if(!event.repeat)newDegreeQuestion();
 });
+const micButton=$('#mic-toggle');
+const micStatus=$('#mic-status');
+const micBoard=$('#mic-board');
+micBoard.innerHTML=renderFretboard('听音指板');
+const micPositions=new Map();
+for(const cell of micBoard.querySelectorAll('.fret-key')){
+  cell.disabled=true;
+  cell.tabIndex=-1;
+  const note=tuning[Number(cell.dataset.string)]+Number(cell.dataset.fret);
+  if(!micPositions.has(note))micPositions.set(note,[]);
+  micPositions.get(note).push(cell);
+}
+let micSession, litPitch;
+function lightPitch(pitch){
+  if(pitch===litPitch)return;
+  for(const cell of micPositions.get(litPitch) ?? [])cell.classList.remove('detected');
+  litPitch=pitch;
+  for(const cell of micPositions.get(pitch) ?? [])cell.classList.add('detected');
+}
+
+// Find the fundamental period using the normalized YIN difference function.
+function detectGuitarPitch(samples,sampleRate,differences){
+  const minLag=Math.floor(sampleRate/700);
+  const maxLag=Math.ceil(sampleRate/75);
+  const windowSize=samples.length-maxLag;
+  let power=0;
+  for(const sample of samples)power+=sample*sample;
+  if(power/samples.length<0.000008)return null;
+  let sum=0;
+  let candidate=0;
+  differences[0]=1;
+  for(let lag=1;lag<=maxLag;lag++){
+    let difference=0;
+    for(let i=0;i<windowSize;i++){
+      const delta=samples[i]-samples[i+lag];
+      difference+=delta*delta;
+    }
+    sum+=difference;
+    differences[lag]=sum?difference*lag/sum:1;
+    if(lag<=minLag)continue;
+    if(candidate===lag-1 && differences[lag]>=differences[candidate]){
+      const before=differences[candidate-1];
+      const middle=differences[candidate];
+      const after=differences[candidate+1];
+      const offset=0.5*(before-after)/(before-2*middle+after || 1);
+      return Math.round(69+12*Math.log2(sampleRate/(candidate+offset)/440));
+    }
+    if(differences[lag]<0.16)candidate=lag;
+  }
+  return null;
+}
+function stopMicrophone(){
+  const session=micSession;
+  if(!session)return;
+  micSession=null;
+  clearInterval(session.timer);
+  session.stream?.getTracks().forEach(track=>track.stop());
+  session.context?.close().catch(()=>{});
+  lightPitch(null);
+  micButton.textContent='开启麦克风';
+  micButton.setAttribute('aria-pressed','false');
+  micStatus.textContent='麦克风已关闭。';
+}
+micButton.onclick=async ()=>{
+  if(micSession){stopMicrophone();return;}
+  const Audio=window.AudioContext || window.webkitAudioContext;
+  if(!navigator.mediaDevices?.getUserMedia || !Audio){
+    micStatus.textContent='当前浏览器无法使用麦克风。请在支持麦克风的 HTTPS 页面打开。';
+    return;
+  }
+  const session={};
+  micSession=session;
+  micButton.textContent='关闭麦克风';
+  micButton.setAttribute('aria-pressed','true');
+  micStatus.textContent='等待麦克风权限…';
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}
+    });
+    if(micSession!==session){stream.getTracks().forEach(track=>track.stop());return;}
+    session.stream=stream;
+    session.context=new Audio();
+    const context=session.context;
+    await context.resume();
+    if(micSession!==session)return;
+    const analyser=context.createAnalyser();
+    analyser.fftSize=context.sampleRate>96000?8192:4096;
+    context.createMediaStreamSource(stream).connect(analyser);
+    stream.getAudioTracks().forEach(track=>track.addEventListener('ended',()=>{
+      if(micSession===session)stopMicrophone();
+    }));
+    const samples=new Float32Array(analyser.fftSize);
+    const differences=new Float32Array(Math.ceil(context.sampleRate/75)+1);
+    let previousPitch=null;
+    let lastHeard=0;
+    session.timer=setInterval(()=>{
+      analyser.getFloatTimeDomainData(samples);
+      const pitch=detectGuitarPitch(samples,context.sampleRate,differences);
+      if(micPositions.has(pitch) && pitch===previousPitch){
+        lastHeard=performance.now();
+        lightPitch(pitch);
+      }else if(performance.now()-lastHeard>210){
+        lightPitch(null);
+      }
+      previousPitch=pitch;
+    },65);
+    micStatus.textContent='正在听，请一次弹一个音。';
+  }catch(error){
+    if(micSession!==session)return;
+    stopMicrophone();
+    micStatus.textContent=error.name==='NotAllowedError'
+      ?'请在浏览器中允许麦克风权限，再试一次。'
+      :'麦克风无法启动，请检查设备后再试。';
+  }
+};
+window.addEventListener('pagehide',stopMicrophone);
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || isFindMode() || activeModule==='degrees')return;
+  if(!activeModule || isFindMode() || activeModule==='degrees' || activeModule==='listen')return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -953,7 +1089,9 @@ function selectModule(module,withSound=true){
   if($('#challenge-result').hidden)rebaseReviews();
   else leaveChallengeResult();
   if(!$('#history-view').hidden)showHistory(false);
+  stopMicrophone();
   activeModule=module;
+  const listening=module==='listen';
   const solfege=module==='solfege';
   const guitar=isGuitarMode();
   for(const link of moduleLinks){
@@ -965,17 +1103,18 @@ function selectModule(module,withSound=true){
   $('#octave-setting').hidden=!guitar;
   $('#guitar-modes').hidden=!guitar;
   $('#reference').closest('details').hidden=!solfege;
-  $('#scale-reference').hidden=solfege;
-  $('#interval-hint').hidden=solfege;
+  $('#scale-reference').hidden=solfege || listening;
+  $('#interval-hint').hidden=solfege || listening;
   resetScore();
   const degrees=module==='degrees';
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
-  $('#question').hidden=degrees;
-  $('.stats').hidden=degrees;
-  $('.accuracy').hidden=degrees;
+  $('#listen-practice').hidden=!listening;
+  $('#question').hidden=degrees || listening;
+  $('.stats').hidden=degrees || listening;
+  $('.accuracy').hidden=degrees || listening;
   if(degrees)newDegreeQuestion();
-  else newQuestion(withSound);
+  else if(!listening)newQuestion(withSound);
 }
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
@@ -1293,6 +1432,7 @@ historyModes.forEach((name,i)=>{
   $('.history-filter').append(button);
 });
 function showHistory(show){
+  if(show)stopMicrophone();
   historyView.hidden=!show;
   $('#practice-view').hidden=show;
   $('#history-toggle').textContent=show?'返回练习':'成绩记录';
