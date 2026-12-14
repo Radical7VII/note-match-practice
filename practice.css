@@ -1,17 +1,3 @@
-/* The practice modules share one short navigation row on phones. */
-.modules { grid-template-columns:1.18fr 1.13fr .98fr .82fr 1fr 1fr 1.18fr 1fr; }
-@media(max-width:820px) {
-  .modules a [data-icon] { display:none; }
-  .modules a { font-size:.87rem; padding-inline:0; }
-}
-@media(max-width:660px) {
-  .modules { grid-template-columns:1fr 1fr 1.45fr repeat(5,1fr); }
-  .modules a { min-height:46px; font-size:clamp(.78rem,3.65vw,.93rem); }
-  .modules .wide-label { display:none; }
-  .modules .short-label { display:inline; }
-  .modules a[data-module=caged] { font-size:clamp(.73rem,3.43vw,.87rem); letter-spacing:.015em; }
-}
-@media(max-width:430px) { .modules { margin-inline:-7px; } }
 .lab { --warm:#986018; --warm-bg:#fff5dd; --zone:#f0f8f5; }
 [data-theme=dark] .lab { --warm:#ffd08a; --warm-bg:#392f20; --zone:#192b28; }
 .lab :is(h2,p) { margin:0; }

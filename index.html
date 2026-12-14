@@ -16,32 +16,68 @@ const activeTheme=()=>chosenTheme ?? (systemTheme.matches?'dark':'light');
 document.documentElement.dataset.theme=activeTheme();
 </script>
 <link rel="icon" href="./note.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./studio.css?v=2">
+<link rel="stylesheet" href="./studio.css?v=3">
 <link rel="stylesheet" href="./fretboard.css">
 <link rel="stylesheet" href="./free-play.css?v=2">
-<link rel="stylesheet" href="./practice.css">
+<link rel="stylesheet" href="./practice.css?v=2">
 <header class="masthead shell">
   <div class="brand">
     <i data-icon="wave"></i><h1>音符对对碰</h1>
   </div>
+  <button type="button" id="menu-toggle" aria-haspopup="dialog" aria-controls="practice-menu" aria-expanded="false" title="切换练习">
+    <i data-icon="grid"></i>
+    <span class="menu-caption"><small aria-hidden="true">音符对对碰</small><span id="current-practice">唱名与简谱</span></span>
+    <i data-icon="chevron"></i>
+  </button>
   <div class="site-actions">
     <button id="effects-toggle" type="button" aria-label="答题音效"><i data-icon="bell"></i><i data-icon="quiet"></i></button>
     <button id="theme-toggle" type="button" aria-label="切换主题"><i data-icon="moon"></i><i data-icon="sun"></i></button>
     <button id="history-toggle" type="button" aria-label="成绩记录"><i data-icon="chart"></i><span>成绩记录</span></button>
   </div>
 </header>
+<dialog id="practice-menu" aria-labelledby="menu-title">
+  <div class="menu-head">
+    <h2 id="menu-title">选择练习</h2>
+    <button type="button" id="menu-close" aria-label="关闭练习菜单" autofocus><i data-icon="close"></i></button>
+  </div>
+  <nav class="modules" aria-label="练习项目">
+    <section aria-labelledby="menu-neck">
+      <h3 id="menu-neck">指板与把位</h3>
+      <a href="#caged" data-module="caged" aria-label="CAGED 把位">
+        <i data-icon="layers"></i><span>CAGED 把位</span><small>找根音、连把位</small>
+      </a>
+      <a href="#fretboard" data-module="guitar" aria-label="吉他指板">
+        <i data-icon="neck"></i><span>吉他指板</span><small>推算相邻弦品的音</small>
+      </a>
+      <a href="#same-note" data-module="find" aria-label="同音异弦">
+        <i data-icon="strings"></i><span>同音异弦</span><small>找齐同名音</small>
+      </a>
+      <a href="#octave-practice" data-module="octave-practice" aria-label="八度音练习">
+        <i data-icon="octave"></i><span>八度音练习</span><small>找高低八度</small>
+      </a>
+    </section>
+    <section aria-labelledby="menu-chord">
+      <h3 id="menu-chord">和弦与弹奏</h3>
+      <a href="#chords" data-module="chords" aria-label="和弦练习">
+        <i data-icon="chord"></i><span>和弦练习</span><small>认和弦、拼指型</small>
+      </a>
+      <a href="#free-play" data-module="free" aria-label="自由弹奏">
+        <i data-icon="wave"></i><span>自由弹奏</span><small>移调、跟谱弹奏</small>
+      </a>
+    </section>
+    <section aria-labelledby="menu-ears">
+      <h3 id="menu-ears">音名与练耳</h3>
+      <a href="./" data-module="solfege" aria-label="唱名与简谱">
+        <i data-icon="notes"></i><span>唱名与简谱</span><small>音名、唱名、简谱</small>
+      </a>
+      <a href="#relative-degrees" data-module="degrees" aria-label="相对音级">
+        <i data-icon="steps"></i><span>相对音级</span><small>看图或听音辨级</small>
+      </a>
+    </section>
+  </nav>
+</dialog>
 <main class="shell">
-<div id="practice-view">
-<nav class="modules" aria-label="练习模块">
-  <a href="./" data-module="solfege" aria-current="page" aria-label="唱名与简谱"><i data-icon="notes"></i><span class="wide-label">唱名与简谱</span><span class="short-label">唱名</span></a>
-  <a href="#fretboard" data-module="guitar" aria-label="吉他指板"><i data-icon="neck"></i><span class="wide-label">吉他指板</span><span class="short-label">指板</span></a>
-  <a href="#caged" data-module="caged" aria-label="CAGED 把位"><i data-icon="layers"></i>CAGED</a>
-  <a href="#chords" data-module="chords" aria-label="和弦练习"><i data-icon="chord"></i>和弦</a>
-  <a href="#same-note" data-module="find" aria-label="同音异弦"><i data-icon="strings"></i><span class="wide-label">同音异弦</span><span class="short-label">同音</span></a>
-  <a href="#relative-degrees" data-module="degrees" aria-label="相对音级"><i data-icon="steps"></i><span class="wide-label">相对音级</span><span class="short-label">音级</span></a>
-  <a href="#octave-practice" data-module="octave-practice" aria-label="八度音练习"><i data-icon="octave"></i><span class="wide-label">八度音练习</span><span class="short-label">八度</span></a>
-  <a href="#free-play" data-module="free" aria-label="自由弹奏"><i data-icon="wave"></i><span class="wide-label">自由弹奏</span><span class="short-label">弹奏</span></a>
-</nav>
+<div id="practice-view" tabindex="-1">
 <div class="deck">
 <div class="stats">
   <span class="count">第 <b id="number">1</b> 题</span>
@@ -281,12 +317,12 @@ document.documentElement.dataset.theme=activeTheme();
   <div id="settings-body"></div>
   <button class="continue" id="done-settings" type="button">完成</button>
 </dialog>
-<script src="./studio.js?v=2"></script>
+<script src="./studio.js?v=3"></script>
 <script src="./sound.js?v=2"></script>
 <script src="./free-play.js?v=2"></script>
 <script src="./guitar-model.js"></script>
-<script src="./caged.js"></script>
-<script src="./chords.js"></script>
+<script src="./caged.js?v=2"></script>
+<script src="./chords.js?v=2"></script>
 <script>
 const labels=['唱名','简谱','音名'];
 const notes=[['Do','Re','Mi','Fa','Sol','La','Si'],['1','2','3','4','5','6','7'],['C','D','E','F','G','A','B']];
@@ -549,7 +585,7 @@ function finishAnswer(right,skipped,message){
   $('#next').hidden=false;
   $('#next').focus({preventScroll:true});
   if(!right && !challengeDeadline)studio.showResult($('#next'));
-  if(challengeDeadline || right)advanceTimer=setTimeout(goNext,challengeDeadline?400:isMilestone(streak)?1250:1050);
+  if(challengeDeadline || right)scheduleAdvance(goNext,challengeDeadline?400:isMilestone(streak)?1250:1050);
 }
 function grade(choice,octave){
   if(answered || !questionIsActive())return;
@@ -634,7 +670,7 @@ degreeLabels.forEach((label,i)=>{
       revealDegreePosition(degreeTarget);
       $('#degree-board [data-degree-state="revealed"]').dataset.degreeState='correct';
       $('#degree-result').textContent=reward(degreeTarget.midi,degreeRun)+' '+degreeFeedback()+' 级';
-      advanceTimer=setTimeout(()=>{
+      scheduleAdvance(()=>{
         newDegreeQuestion();
         degreePalette.children[0].focus({preventScroll:true});
       },isMilestone(degreeRun)?1250:1050);
@@ -761,7 +797,7 @@ degreeBoard.addEventListener('click',event=>{
     if(!octaveMistake)setDegreeRun(degreeRun+1);
     const praise=reward(tuning[Number(button.dataset.string)]+Number(button.dataset.fret),degreeRun);
     $('#degree-result').textContent=(octaveMistake?'':praise)+'所有八度音都找齐了。';
-    advanceTimer=setTimeout(newDegreeQuestion,isMilestone(degreeRun)?1250:1050);
+    scheduleAdvance(newDegreeQuestion,isMilestone(degreeRun)?1250:1050);
   }
 });
 const randomStart=$('#ear-random'), acrossOctaves=$('#ear-octaves');
@@ -869,7 +905,7 @@ $('#degree-next').onclick=()=>{
 };
 document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
-  if($('#practice-view').hidden || settingsDialog.open || event.target.closest('input, textarea, select, [contenteditable]'))return;
+  if(practiceMenu.open || event.target===menuToggle || $('#practice-view').hidden || settingsDialog.open || event.target.closest('input, textarea, select, [contenteditable]'))return;
   const continuingDegrees=activeModule==='degrees' || isOctavePractice();
   const button=labs[activeModule]?.next ?? (continuingDegrees?$('#degree-next'):$('#next'));
   if(button.hidden || button.disabled || button.closest('[hidden]'))return;
@@ -877,6 +913,71 @@ document.addEventListener('keydown',event=>{
   if(!event.repeat)button.click();
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
+const practiceMenu=$('#practice-menu'), menuToggle=$('#menu-toggle');
+let deferredAdvance;
+// Keep a completed question in view until the menu is dismissed. Switching
+// exercises discards the previous exercise's pending question and sound.
+function scheduleAdvance(next,delay){
+  advanceTimer=setTimeout(()=>{
+    if(practiceMenu.open)deferredAdvance=next;
+    else next();
+  },delay);
+}
+function placePracticeMenu(){
+  if(!practiceMenu.open)return;
+  const rect=menuToggle.getBoundingClientRect();
+  const x=Math.max(12,Math.min(rect.left,innerWidth-practiceMenu.offsetWidth-12));
+  practiceMenu.style.setProperty('--menu-left',x+'px');
+  practiceMenu.style.setProperty('--menu-top',Math.max(12,rect.bottom+8)+'px');
+}
+function openPracticeMenu(){
+  if(practiceMenu.open || menuToggle.disabled)return;
+  menuToggle.setAttribute('aria-expanded','true');
+  practiceMenu.showModal();
+  placePracticeMenu();
+  practiceMenu.scrollTop=0;
+  const current=practiceMenu.querySelector('[aria-current]');
+  current.focus({preventScroll:true});
+  current.scrollIntoView({block:'nearest'});
+}
+function closePracticeMenu(switching=false){
+  if(!practiceMenu.open)return;
+  menuToggle.setAttribute('aria-expanded','false');
+  practiceMenu.close();
+  const next=deferredAdvance;
+  deferredAdvance=null;
+  if(!switching && next)next();
+}
+menuToggle.onclick=openPracticeMenu;
+function dismissPracticeMenu(event){
+  closePracticeMenu();
+  // Pointer clicks should return the Space shortcut to the current exercise.
+  if(event.detail && !$('#practice-view').hidden)$('#practice-view').focus({preventScroll:true});
+}
+$('#menu-close').onclick=dismissPracticeMenu;
+practiceMenu.addEventListener('cancel',event=>{
+  event.preventDefault();
+  closePracticeMenu();
+});
+practiceMenu.addEventListener('click',event=>{
+  if(event.target!==practiceMenu)return;
+  const rect=practiceMenu.getBoundingClientRect();
+  if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)dismissPracticeMenu(event);
+});
+practiceMenu.addEventListener('keydown',event=>{
+  const i=moduleLinks.indexOf(event.target);
+  if(i<0 || event.altKey || event.ctrlKey || event.metaKey)return;
+  if(event.key===' '){
+    event.preventDefault();
+    if(!event.repeat)event.target.click();
+    return;
+  }
+  const target={ArrowUp:i-2,ArrowDown:i+2,ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:moduleLinks.length-1}[event.key];
+  if(target===undefined)return;
+  event.preventDefault();
+  moduleLinks[target]?.focus();
+});
+window.addEventListener('resize',placePracticeMenu);
 function rebaseReviews(){
   if(!activeModule || labs[activeModule] || activeModule==='free' || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
@@ -901,8 +1002,13 @@ function selectModule(module,withSound=true){
   const solfege=module==='solfege';
   const guitar=isGuitarMode();
   for(const link of moduleLinks){
-    if(link.dataset.module===module)link.setAttribute('aria-current','page');
-    else link.removeAttribute('aria-current');
+    if(link.dataset.module===module){
+      link.setAttribute('aria-current','page');
+      const name=link.getAttribute('aria-label');
+      $('#current-practice').textContent=name;
+      menuToggle.setAttribute('aria-label','练习菜单，当前为'+name);
+      document.title=name+' · 音符对对碰';
+    }else link.removeAttribute('aria-current');
   }
   $('.settings').hidden=isFindMode();
   $('.toolbar').hidden=!solfege;
@@ -923,7 +1029,9 @@ function selectModule(module,withSound=true){
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
   const fallback=location.hash==='#same-degree'?'octave-practice':'solfege';
-  selectModule(match?.dataset.module ?? fallback,withSound);
+  const module=match?.dataset.module ?? fallback;
+  closePracticeMenu(module!==activeModule);
+  selectModule(module,withSound);
 }
 for(const link of moduleLinks){
   link.onclick=event=>{
@@ -933,9 +1041,15 @@ for(const link of moduleLinks){
     }
     if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
     event.preventDefault();
-    if(link.dataset.module===activeModule)return;
-    history.pushState(null,'',link.href);
-    syncModule(true);
+    const fromMenu=practiceMenu.open;
+    if(link.dataset.module===activeModule){
+      closePracticeMenu();
+      if(!$('#history-view').hidden)showHistory(false);
+    }else{
+      history.pushState(null,'',link.href);
+      syncModule(true);
+    }
+    if(fromMenu)$('#practice-view').focus({preventScroll:true});
   };
 }
 window.addEventListener('popstate',()=>syncModule(false));
@@ -1064,6 +1178,7 @@ $('#practice-view').addEventListener('keydown',event=>{
   next.focus();
 });
 function lockModes(locked){
+  menuToggle.disabled=locked;
   for(const control of document.querySelectorAll('.toolbar button,#test-octave,#mobile-settings'))control.disabled=locked;
   for(const link of moduleLinks){
     if(locked)link.setAttribute('aria-disabled','true');
@@ -1117,7 +1232,7 @@ function finishChallenge(){
   const storage=$('#challenge-storage');
   storage.hidden=stored;
   storage.textContent=expired?'当前浏览器未能保存成绩。':'完整跑完 60 秒后，成绩才会计入纪录。';
-  $('#history-toggle').disabled=false;
+  $('#history-toggle').disabled=menuToggle.disabled=false;
   for(const link of moduleLinks)link.removeAttribute('aria-disabled');
   $('#challenge-summary').textContent='完成 '+completed+' 题 · 答对 '+correct+' 题'+(challengeSkipped?' · 跳过 '+challengeSkipped+' 题':'');
   $('#challenge span').textContent='60 秒挑战';

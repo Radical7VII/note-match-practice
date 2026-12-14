@@ -1,6 +1,9 @@
 // The interface is deliberately independent of scoring and playback.
 const studio=(()=>{
   const icons={
+    grid:'M4 3h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM15 3h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1V4q0-1 1-1ZM4 14h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1v-5q0-1 1-1ZM15 14h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1Z',
+    chevron:'m6 9 6 6 6-6',
+    close:'M5.5 5.5l13 13m0-13-13 13',
     sliders:'M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6m8 4v6',
     bell:'M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7Zm5 10q2 3 4 0',
     quiet:'M4 4l16 16M5 10c0 5-2 5-2 7h13M9 4a7 7 0 0 1 10 6v4m-9 6q2 3 4 0',

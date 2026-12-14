@@ -243,7 +243,7 @@ function setupChords(){
     updateStatus(feedback,right?'correct':'incorrect');
     render();
     next.focus({preventScroll:true});
-    if(right)advanceTimer=setTimeout(makeQuestion,isMilestone(run)?1550:1300);
+    if(right)scheduleAdvance(makeQuestion,isMilestone(run)?1550:1300);
     else studio.showResult(next);
   }
   function pick(s,f){

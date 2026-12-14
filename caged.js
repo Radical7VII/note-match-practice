@@ -213,7 +213,7 @@ function setupCaged(){
     }
     const cheer=reward(goals[goals.length-1].midi,run);
     setStatus((clean?cheer:'找到了！')+' '+answer,'correct');
-    advanceTimer=setTimeout(advance,isMilestone(run)?1400:1150);
+    scheduleAdvance(advance,isMilestone(run)?1400:1150);
   }
   function advance(){
     if(mode==='link'){
