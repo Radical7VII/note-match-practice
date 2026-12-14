@@ -16,9 +16,10 @@ const activeTheme=()=>chosenTheme ?? (systemTheme.matches?'dark':'light');
 document.documentElement.dataset.theme=activeTheme();
 </script>
 <link rel="icon" href="./note.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./studio.css">
+<link rel="stylesheet" href="./studio.css?v=2">
 <link rel="stylesheet" href="./fretboard.css">
 <link rel="stylesheet" href="./free-play.css?v=2">
+<link rel="stylesheet" href="./practice.css">
 <header class="masthead shell">
   <div class="brand">
     <i data-icon="wave"></i><h1>音符对对碰</h1>
@@ -34,6 +35,8 @@ document.documentElement.dataset.theme=activeTheme();
 <nav class="modules" aria-label="练习模块">
   <a href="./" data-module="solfege" aria-current="page" aria-label="唱名与简谱"><i data-icon="notes"></i><span class="wide-label">唱名与简谱</span><span class="short-label">唱名</span></a>
   <a href="#fretboard" data-module="guitar" aria-label="吉他指板"><i data-icon="neck"></i><span class="wide-label">吉他指板</span><span class="short-label">指板</span></a>
+  <a href="#caged" data-module="caged" aria-label="CAGED 把位"><i data-icon="layers"></i>CAGED</a>
+  <a href="#chords" data-module="chords" aria-label="和弦练习"><i data-icon="chord"></i>和弦</a>
   <a href="#same-note" data-module="find" aria-label="同音异弦"><i data-icon="strings"></i><span class="wide-label">同音异弦</span><span class="short-label">同音</span></a>
   <a href="#relative-degrees" data-module="degrees" aria-label="相对音级"><i data-icon="steps"></i><span class="wide-label">相对音级</span><span class="short-label">音级</span></a>
   <a href="#octave-practice" data-module="octave-practice" aria-label="八度音练习"><i data-icon="octave"></i><span class="wide-label">八度音练习</span><span class="short-label">八度</span></a>
@@ -138,6 +141,11 @@ document.documentElement.dataset.theme=activeTheme();
       <button id="hear-pair" class="listen-pair"><i data-icon="notes"></i><span>连听</span></button>
     </div>
   </div>
+  <div id="ear-options" hidden>
+    <label class="switch"><input id="ear-random" type="checkbox" role="switch">随机起音</label>
+    <label class="switch"><input id="ear-octaves" type="checkbox" role="switch">跨八度</label>
+    <button id="hear-tonic" hidden>听主音 1</button>
+  </div>
   <div class="display degree-prompt"><h2 id="degree-instructions"></h2></div>
   <div class="fretboard" id="degree-board"></div>
   <div id="degree-tools">
@@ -148,6 +156,86 @@ document.documentElement.dataset.theme=activeTheme();
     <button id="degree-compare" class="listen-pair" hidden><i data-icon="listen"></i><span>对比听</span></button>
     <button id="degree-next" class="continue" type="button" aria-keyshortcuts="Space">继续<i data-icon="arrow"></i></button>
   </div>
+</section>
+<section id="caged-practice" class="lab" aria-label="CAGED 把位练习" hidden>
+  <div class="lab-head">
+    <select id="caged-key" aria-label="选择大调"></select>
+    <div class="lab-tabs" id="caged-modes" role="group" aria-label="把位题型">
+      <button data-mode="root" aria-pressed="true">找根音</button>
+      <button data-mode="grip" aria-pressed="false">拼指型</button>
+      <button data-mode="link" aria-pressed="false">连把位</button>
+      <button data-mode="degree" aria-pressed="false">找音级</button>
+    </div>
+  </div>
+  <div id="shape-path" role="group" aria-label="从低品到高品的五种指型"></div>
+  <div class="lab-prompt">
+    <h2 id="caged-title" aria-live="polite"></h2>
+    <button id="caged-listen" class="listen-pair"><i data-icon="listen"></i><span>听根音</span></button>
+  </div>
+  <div id="caged-layers" class="lab-tabs" role="group" aria-label="指型图内容" hidden>
+    <button data-layer="chord" aria-pressed="true">和弦</button>
+    <button data-layer="penta" aria-pressed="false">大调五声</button>
+    <button data-layer="scale" aria-pressed="false">大调音阶</button>
+  </div>
+  <div class="fretboard" id="caged-board"></div>
+  <div class="lab-summary">
+    <p id="caged-status" role="status"></p>
+    <span id="caged-progress"></span>
+  </div>
+  <div class="lab-actions">
+    <button id="caged-study" aria-pressed="false"><i data-icon="book"></i><span>看指型</span></button>
+    <button id="caged-hint"><i data-icon="lamp"></i>提示</button>
+    <button id="caged-next" class="continue" aria-keyshortcuts="Space">继续<i data-icon="arrow"></i></button>
+  </div>
+  <details class="lab-guide">
+    <summary><i data-icon="neck"></i>五个指型怎么连起来？</summary>
+    <p>选定一个大调，五个字母代表同一个大三和弦的五种按法。比如在 C 大调，A 型仍然弹的是 C 和弦。换调后，指型顺序会从靠近琴头的那一个开始。</p>
+    <p>先点「看指型」观察金色的根音 1 和和弦里的 3、5。切换到五声音阶或大调音阶，再从同一个根音向外找。数字上、下的点表示八度，例如 C 大调以 C3 为 1。</p>
+    <p>练「拼指型」时，根音已经给出。按这个指型补上 3 和 5，每根参与的弦只选一个位置。</p>
+    <p>练「连把位」时，找到两个指型重叠的根音。走完五次就回到起始指型的高八度，再反向练回来。</p>
+    <div id="caged-connections"></div>
+  </details>
+</section>
+<section id="chord-practice" class="lab" aria-label="吉他和弦练习" hidden>
+  <div class="lab-head">
+    <select id="chord-group" aria-label="和弦范围"></select>
+    <div class="lab-tabs" id="chord-modes" role="group" aria-label="和弦题型">
+      <button data-mode="read" aria-pressed="true">认和弦</button>
+      <button data-mode="fill" aria-pressed="false">补指型</button>
+      <button data-mode="build" aria-pressed="false">拼和弦</button>
+    </div>
+  </div>
+  <div class="chord-work">
+    <div class="chord-left">
+      <h2 id="chord-title" aria-live="polite"></h2>
+      <div id="chord-board" role="group" aria-label="吉他和弦指型"></div>
+      <p class="finger-key">1 食指　2 中指　3 无名指　4 小指</p>
+      <p class="finger-key">○ 空弦　× 不弹　横线表示横按</p>
+    </div>
+    <div class="chord-right">
+      <div class="chord-audio">
+        <button id="chord-strum"><i data-icon="listen"></i>听扫弦</button>
+        <button id="chord-pick"><i data-icon="notes"></i>听分解</button>
+      </div>
+      <div id="chord-choices" role="group" aria-label="选择和弦名称"></div>
+      <div class="lab-summary">
+        <p id="chord-status" role="status"></p>
+        <span id="chord-count"></span>
+      </div>
+      <button id="chord-to-caged" hidden><i data-icon="layers"></i><span></span><i data-icon="arrow"></i></button>
+      <div class="lab-actions">
+        <button id="chord-study" aria-pressed="false"><i data-icon="book"></i><span>和弦表</span></button>
+        <button id="chord-compare" hidden class="listen-pair"><i data-icon="listen"></i><span>对比听</span></button>
+        <button id="chord-next" class="continue" aria-keyshortcuts="Space">继续<i data-icon="arrow"></i></button>
+      </div>
+    </div>
+  </div>
+  <details class="lab-guide">
+    <summary><i data-icon="lamp"></i>怎么读和弦图？</summary>
+    <p>左边是最粗的 6 弦，右边是最细的 1 弦。圆点里的数字表示用哪根手指。○ 表示弹空弦，× 表示不弹，横按时用一根手指同时按住几根弦。</p>
+    <p>「补指型」只填亮起的弦。「拼和弦」要给六根弦各选一次，包含空弦和不弹的弦。一个和弦可以有多种按法，练习按本页和弦表里的版本判断。</p>
+    <p>先听扫弦，再听分解。拿起吉他按好和弦，从粗弦到细弦逐根弹一遍，听每根弦是否清楚。</p>
+  </details>
 </section>
 <p id="audio-error" role="alert" hidden>无法播放吉他音，请检查网络后重试。</p>
 </div>
@@ -193,14 +281,17 @@ document.documentElement.dataset.theme=activeTheme();
   <div id="settings-body"></div>
   <button class="continue" id="done-settings" type="button">完成</button>
 </dialog>
-<script src="./studio.js"></script>
-<script src="./sound.js"></script>
+<script src="./studio.js?v=2"></script>
+<script src="./sound.js?v=2"></script>
 <script src="./free-play.js?v=2"></script>
+<script src="./guitar-model.js"></script>
+<script src="./caged.js"></script>
+<script src="./chords.js"></script>
 <script>
 const labels=['唱名','简谱','音名'];
 const notes=[['Do','Re','Mi','Fa','Sol','La','Si'],['1','2','3','4','5','6','7'],['C','D','E','F','G','A','B']];
 const pitches=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-const tuning=[null,64,59,55,50,45,40];
+const tuning=guitarModel.tuning;
 const frets=Array.from({length:13},(_,i)=>i);
 const strings=[1,2,3,4,5,6];
 const pitchOptions=['C','C♯ / D♭','D','D♯ / E♭','E','F','F♯ / G♭','G','G♯ / A♭','A','A♯ / B♭','B'];
@@ -249,13 +340,13 @@ function chooseQuestion(items,keyOf,missed){
   return shuffled(due.length?due:items)[0];
 }
 const fretRange=fret=>fret<=6?'low':'high';
-function renderFretboard(label, marker, {grading=false,legend=''}={}){
-  return studio.boardTools()+'<div class="fret-scroll"><table aria-label="'+label+'"><thead><tr><th scope="col" class="board-corner">弦 / 品</th>'+
-    frets.map(fret=>'<th scope="col" style="--row:'+(fret+2)+'" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
+function renderFretboard(label, marker, {grading=false,legend='',numbers=frets,focusPicker=false}={}){
+  return studio.boardTools(focusPicker)+'<div class="fret-scroll"><table aria-label="'+label+'"><thead><tr><th scope="col" class="board-corner">弦 / 品</th>'+
+    numbers.map(fret=>'<th scope="col" style="--row:'+(fret+2)+'" data-range="'+fretRange(fret)+'">'+fret+'</th>').join('')+'</tr></thead><tbody>'+
     strings.map(string=>'<tr style="--column:'+(8-string)+';--string-width:'+(1+string/2)+'px"><th scope="row">'+string+' 弦</th>'+
-      frets.map(fret=>{
+      numbers.map(fret=>{
         // Each inlay sits between this string and the one below it.
-        const inlay=fret===12?string===2 || string===4:string===3 && [3,5,7,9].includes(fret);
+        const inlay=fret===12?string===2 || string===4:string===3 && [3,5,7,9,15].includes(fret);
         const {symbol='',text=''}=marker?.(string,fret) ?? {};
         const address=string+' 弦 '+fret+' 品';
         const tabIndex=string===1 && fret===0?0:-1;
@@ -542,7 +633,7 @@ degreeLabels.forEach((label,i)=>{
       button.classList.add('correct');
       revealDegreePosition(degreeTarget);
       $('#degree-board [data-degree-state="revealed"]').dataset.degreeState='correct';
-      $('#degree-result').textContent=reward(degreeTarget.midi,degreeRun)+' '+degreeLabels[degreeAnswer]+' 级';
+      $('#degree-result').textContent=reward(degreeTarget.midi,degreeRun)+' '+degreeFeedback()+' 级';
       advanceTimer=setTimeout(()=>{
         newDegreeQuestion();
         degreePalette.children[0].focus({preventScroll:true});
@@ -561,14 +652,14 @@ function showDegreeMistake(choice,i){
   $('#degree-result').dataset.result='incorrect';
   let picked=null;
   if(choice){
-    const note=earMode()?degreeRoot.midi+(i||12):nearestPitch(degreeRoot.midi+i,degreeTarget.midi);
+    const note=earChoice(i);
     picked=pitchPosition(note,degreeTarget.string);
   }
-  $('#degree-result').textContent=(choice?'正确答案是 ':'未作答，正确答案是 ')+degreeLabels[degreeAnswer]+'。'+compareAnswer(picked,degreeTarget,$('#degree-compare'));
+  $('#degree-result').textContent=(choice?'正确答案是 ':'未作答，正确答案是 ')+degreeFeedback()+'。'+compareAnswer(picked,degreeTarget,$('#degree-compare'));
   choice?.classList.add('incorrect');
   degreePalette.children[degreeAnswer].classList.add('correct');
   for(const position of degreePositions){
-    if(position!==degreeRoot)revealDegreePosition(position,{naturalOnly:true});
+    if(position!==degreeStart)revealDegreePosition(position,{naturalOnly:true});
   }
   $('#degree-next').focus({preventScroll:true});
   studio.showResult($('#degree-next'));
@@ -673,25 +764,69 @@ degreeBoard.addEventListener('click',event=>{
     advanceTimer=setTimeout(newDegreeQuestion,isMilestone(degreeRun)?1250:1050);
   }
 });
+const randomStart=$('#ear-random'), acrossOctaves=$('#ear-octaves');
+let degreeStart, startStep=0, targetRegister=0;
+try{
+  const prefs=JSON.parse(localStorage.getItem('ear-settings-v1'));
+  randomStart.checked=prefs?.random===true;
+  acrossOctaves.checked=prefs?.octaves===true;
+}catch{}
+function chooseEarPair(){
+  // The first audible note is a known scale degree. The tonic used for
+  // naming both notes stays fixed, even when the first note is not 1.
+  const steps=guitarModel.steps;
+  startStep=randomStart.checked?shuffled(steps.filter(n=>n!==startStep))[0]:0;
+  if(acrossOctaves.checked){
+    targetRegister=shuffled([-1,0,1].filter(n=>n!==targetRegister))[0];
+  }else targetRegister=0;
+  const classic=!randomStart.checked&&!acrossOctaves.checked;
+  const possible=steps.filter(n=>n!==degreeAnswer&&(classic||targetRegister!==0||n!==startStep));
+  const step=shuffled(possible)[0];
+  const offset=classic?(step||12):step+12*targetRegister;
+  // Choose the key after the interval, so high and low questions both fit
+  // the actual 0–12 fret recordings without clipping or folding a note.
+  const low=40-Math.min(0,offset),high=76-Math.max(startStep,offset);
+  degreeRoot=shuffled(degreePositions.filter(p=>p!==degreeRoot&&p.midi>=low&&p.midi<=high))[0];
+  degreeStart=pitchPosition(degreeRoot.midi+startStep,degreeRoot.string);
+  degreeTarget=pitchPosition(degreeRoot.midi+offset,degreeStart.string);
+}
+function earChoice(i){
+  if(!earMode())return nearestPitch(degreeRoot.midi+i,degreeTarget.midi);
+  if(!randomStart.checked&&!acrossOctaves.checked)return degreeRoot.midi+(i||12);
+  const note=degreeRoot.midi+targetRegister*12+i;
+  return note<40?note+12:note>76?note-12:note;
+}
+function degreeFeedback(){
+  const prefix=earMode()&&acrossOctaves.checked?(targetRegister>0?'高音 ':targetRegister<0?'低音 ':''):'';
+  return prefix+degreeLabels[degreeAnswer];
+}
+function repeatDegrees(){
+  hearPair(degreeStart,degreeTarget,$('#hear-pair'),false,scale[startStep]);
+}
 function newDegreeQuestion(){
   clearTimeout(advanceTimer);
   clearFeedback();
   $('#degree-result').dataset.result='correct';
-  $('#ear-setting').hidden=$('#hear-target').hidden=$('#hear-pair').hidden=isOctavePractice();
-  $('#hear-root span').textContent=isOctavePractice()?'听已知音':'听 1';
-  $('#degree-tools').hidden=isOctavePractice();
-  degreeBoard.classList.toggle('octave-answer-board',isOctavePractice());
-  if(isOctavePractice()){
+  const listen=earMode(),octave=isOctavePractice();
+  $('#ear-setting').hidden=$('#hear-target').hidden=$('#hear-pair').hidden=octave;
+  $('#ear-options').hidden=!listen;
+  $('#hear-tonic').hidden=!listen||!randomStart.checked;
+  $('#degree-tools').hidden=octave;
+  degreeBoard.classList.toggle('octave-answer-board',octave);
+  if(octave){
+    $('#hear-root span').textContent='听已知音';
     newOctaveQuestion();
     studio.question();
     return;
   }
-  const listen=earMode();
-  degreeRoot=shuffled(degreePositions.filter(p=>p!==degreeRoot && (!listen || p.midi<=64)))[0];
-  if(listen){
-    const step=shuffled([2,4,5,7,9,11,12].filter(n=>n%12!==degreeAnswer))[0];
-    degreeTarget=pitchPosition(degreeRoot.midi+step,degreeRoot.string);
-  }else degreeTarget=shuffled(degreePositions.filter(p=>p!==degreeRoot && p!==degreeTarget))[0];
+  if(listen)chooseEarPair();
+  else{
+    startStep=targetRegister=0;
+    degreeRoot=degreeStart=shuffled(degreePositions.filter(p=>p!==degreeRoot))[0];
+    degreeTarget=shuffled(degreePositions.filter(p=>p!==degreeRoot&&p!==degreeTarget))[0];
+  }
+  const startName=scale[startStep];
+  $('#hear-root span').textContent='听 '+startName;
   const distance=degreeTarget.midi-degreeRoot.midi;
   degreeAnswer=((distance%12)+12)%12;
   $('#degree-result').textContent='';
@@ -701,26 +836,32 @@ function newDegreeQuestion(){
     button.disabled=false;
     button.classList.remove('correct','incorrect');
   }
-  $('#degree-instructions').textContent=listen?'先听 1，再听第二个音。它是几级？':degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 1 度。'+
-    degreeTarget.string+' 弦 '+degreeTarget.fret+' 品是几度？';
-  const board=$('#degree-board');
-  setFindRange(board,'all');
-  board.innerHTML=renderFretboard('相对音级指板',(string,fret)=>{
-    if(string===degreeRoot.string && fret===degreeRoot.fret)return {symbol:'1',text:'根音 1 度'};
+  $('#degree-instructions').textContent=listen?
+    '起音是 '+startName+'，第二个音是几级？'+(acrossOctaves.checked?'只答级数。':''):
+    degreeRoot.string+' 弦 '+degreeRoot.fret+' 品是 1 度。'+degreeTarget.string+' 弦 '+degreeTarget.fret+' 品是几度？';
+  setFindRange(degreeBoard,'all');
+  degreeBoard.innerHTML=renderFretboard('相对音级指板',(string,fret)=>{
+    if(string===degreeStart.string&&fret===degreeStart.fret)return {symbol:startName,text:'已知音 '+startName+' 级'};
   });
-  const root=board.querySelector('.fret-key[data-string="'+degreeRoot.string+'"][data-fret="'+degreeRoot.fret+'"]');
-  root.dataset.degreeState='root';
-  if(listen)hearPair(degreeRoot,degreeTarget,$('#hear-pair'));
+  const start=degreeBoard.querySelector('.fret-key[data-string="'+degreeStart.string+'"][data-fret="'+degreeStart.fret+'"]');
+  start.dataset.degreeState='root';
+  if(listen)repeatDegrees();
   else revealTarget();
   studio.question();
 }
-$('#ear-mode').onchange=()=>{
-  setDegreeRun(0);
-  newDegreeQuestion();
-};
-$('#hear-root').onclick=()=>playPosition(degreeRoot);
+for(const toggle of [$('#ear-mode'),randomStart,acrossOctaves]){
+  toggle.onchange=()=>{
+    try{
+      localStorage.setItem('ear-settings-v1',JSON.stringify({random:randomStart.checked,octaves:acrossOctaves.checked}));
+    }catch{}
+    setDegreeRun(0);
+    newDegreeQuestion();
+  };
+}
+$('#hear-root').onclick=()=>playPosition(earMode()?degreeStart:degreeRoot);
+$('#hear-tonic').onclick=()=>playPosition(degreeRoot);
 $('#hear-target').onclick=()=>playPosition(degreeTarget);
-$('#hear-pair').onclick=()=>hearPair(degreeRoot,degreeTarget,$('#hear-pair'));
+$('#hear-pair').onclick=repeatDegrees;
 $('#degree-next').onclick=()=>{
   if($('#degree-result').textContent)newDegreeQuestion();
   else if(isOctavePractice())showOctaveMistake();
@@ -730,14 +871,14 @@ document.addEventListener('keydown',event=>{
   if(event.key!==' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey)return;
   if($('#practice-view').hidden || settingsDialog.open || event.target.closest('input, textarea, select, [contenteditable]'))return;
   const continuingDegrees=activeModule==='degrees' || isOctavePractice();
-  const button=continuingDegrees?$('#degree-next'):$('#next');
+  const button=labs[activeModule]?.next ?? (continuingDegrees?$('#degree-next'):$('#next'));
   if(button.hidden || button.disabled || button.closest('[hidden]'))return;
   event.preventDefault();
   if(!event.repeat)button.click();
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || activeModule==='free' || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
+  if(!activeModule || labs[activeModule] || activeModule==='free' || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -749,11 +890,13 @@ function selectModule(module,withSound=true){
   else leaveChallengeResult();
   if(!$('#history-view').hidden)showHistory(false);
   if(activeModule==='free')freePlay.stop();
+  labs[activeModule]?.leave();
   stopSound();
   clearFeedback();
   activeModule=module;
   $('#practice-view').dataset.active=module;
-  const free=module==='free';
+  const free=module==='free', lab=labs[module];
+  for(const [name,practice] of Object.entries(labs))practice.section.hidden=module!==name;
   $('#free-practice').hidden=!free;
   const solfege=module==='solfege';
   const guitar=isGuitarMode();
@@ -766,16 +909,15 @@ function selectModule(module,withSound=true){
   $('#octave-setting').hidden=!guitar;
   $('#guitar-modes').hidden=!guitar;
   $('#reference').closest('details').hidden=!solfege;
-  $('#scale-reference').hidden=solfege || free;
-  $('#interval-hint').hidden=solfege;
+  $('#scale-reference').hidden=solfege || free || !!lab;
+  $('#interval-hint').hidden=solfege || module==='chords';
   resetScore();
   const degrees=module==='degrees' || isOctavePractice();
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
-  $('#question').hidden=degrees || free;
-  $('.stats').hidden=degrees || free;
-  $('.accuracy').hidden=degrees || free;
-  if(degrees)newDegreeQuestion();
+  $('#question').hidden=$('.stats').hidden=$('.accuracy').hidden=degrees || free || !!lab;
+  if(lab)lab.enter(withSound);
+  else if(degrees)newDegreeQuestion();
   else if(!free)newQuestion(withSound);
 }
 function syncModule(withSound){
@@ -915,7 +1057,10 @@ $('#practice-view').addEventListener('keydown',event=>{
   const fretboard=event.target.closest('.fretboard');
   const next=fretboard.querySelector('.fret-key[data-string="'+string+'"][data-fret="'+fret+'"]');
   if(!next)return;
-  if(!next.offsetWidth)setFindRange(fretboard,fretRange(fret));
+  if(!next.offsetWidth){
+    if(fretboard.id==='caged-board')labs.caged.expand();
+    else setFindRange(fretboard,fretRange(fret));
+  }
   next.focus();
 });
 function lockModes(locked){
@@ -1193,6 +1338,7 @@ renderTheme();
 setupEffects();
 loadGuitarAudio().catch(()=>{});
 const freePlay=setupFreePlay();
+const labs={caged:setupCaged(),chords:setupChords()};
 syncModule(false);
 </script>
 </html>

@@ -8,6 +8,8 @@ const studio=(()=>{
     sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
     chart:'M4 20V11h3v9H4Zm7 0V4h3v16h-3Zm7 0v-6h3v6h-3Z',
     notes:'M9 17.5a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0Zm0 0V6l11-2v11.5M9 10l11-2m0 7.5a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0Z',
+    layers:'M2.5 7 12 2l9.5 5L12 12 2.5 7Zm0 5 9.5 5 9.5-5M2.5 17l9.5 5 9.5-5',
+    chord:'M5 3v18M12 3v18M19 3v18M3 5h18M3 13h18M5 7a2 2 0 1 1 0 4 2 2 0 1 1 0-4ZM12 15a2 2 0 1 1 0 4 2 2 0 1 1 0-4Z',
     neck:'M3 5h18v14H3zM8 5v14m8-14v14M3 10h18M3 14h18',
     strings:'M3 6h9m5 0h4M3 12h18M3 18h4m5 0h9M17 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0ZM12 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
     steps:'M3 19h6v-5h6V9h6M4 10l7-7m-5 0h5v5',
@@ -94,11 +96,14 @@ const studio=(()=>{
     const vertical={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     return (layout==='vertical'?vertical:horizontal)[key];
   }
-  function boardTools(){
-    return '<div class="board-tools"><div class="find-ranges" role="group" aria-label="显示品位">'+
+  function boardTools(focusPicker=false){
+    const ranges=focusPicker?'<div class="caged-ranges lab-tabs" role="group" aria-label="显示范围">'+
+      '<button type="button" data-scope="focus">当前把位</button><button type="button" data-scope="all">全指板</button></div>':
+      '<div class="find-ranges" role="group" aria-label="显示品位">'+
       '<button type="button" data-find-range="all" aria-pressed="true">全指板</button>'+
       '<button type="button" data-find-range="low" aria-pressed="false">0–6 品</button>'+
-      '<button type="button" data-find-range="high" aria-pressed="false">7–12 品</button></div>'+
+      '<button type="button" data-find-range="high" aria-pressed="false">7–12 品</button></div>';
+    return '<div class="board-tools">'+ranges+
       '<div class="layout-pick" role="group" aria-label="指板方向">'+
       '<button type="button" data-neck-option="horizontal" aria-pressed="'+(layout==='horizontal')+'">横排</button>'+
       '<button type="button" data-neck-option="vertical" aria-pressed="'+(layout==='vertical')+'">竖排</button></div></div>';

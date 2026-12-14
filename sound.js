@@ -3,6 +3,7 @@
 let audio, guitarBytes, guitarBuffer, voice, audioRequest=0;
 const sampleDuration=1.5;
 const sampleGain=[];
+const soundingStrings=new Set(), pluckTimers=new Set();
 let nextSound, effectBus;
 const audioSettingsKey='noteMatchFeedback';
 let effectsEnabled=true;
@@ -53,11 +54,15 @@ document.addEventListener('pointerdown',warmUp,{once:true,capture:true});
 document.addEventListener('keydown',warmUp,{once:true,capture:true});
 
 function fadeGuitar(){
-  if(!voice)return;
+  if(!soundingStrings.size)return;
   const now=audio.currentTime;
-  voice.gain.gain.cancelScheduledValues(now);
-  voice.gain.gain.setTargetAtTime(0,now,.007);
-  voice.source.stop(now+.036);
+  for(const part of soundingStrings){
+    part.gain.gain.cancelScheduledValues(now);
+    part.gain.gain.setTargetAtTime(0,now,.007);
+    // Cancel scheduled picks before their attack, even halfway through a chord.
+    part.source.stop(part.start>now?now:now+.036);
+  }
+  soundingStrings.clear();
 }
 function stopEffect(){
   if(effectBus){
@@ -68,6 +73,8 @@ function stopEffect(){
 function cancelSound(){
   audioRequest++;
   clearTimeout(nextSound);
+  for(const timer of pluckTimers)clearTimeout(timer);
+  pluckTimers.clear();
   document.querySelectorAll('[data-listening]').forEach(e=>delete e.dataset.listening);
   stopEffect();
 }
@@ -75,42 +82,66 @@ function stopSound(){
   cancelSound();
   fadeGuitar();
 }
-async function playFret(string,fret,duration=sampleDuration,transpose=0){
+function scheduleString(samples,position,start,duration,level){
+  const {string,fret,transpose=0}=position;
+  // The connected CAGED cycle ends as far up as fret 16. Move the same
+  // string's 12th-fret recording for these four notes, never the next string.
+  const recorded=Math.min(fret,frets.length-1);
+  const slot=(string-1)*frets.length+recorded;
+  const rate=2**((transpose+fret-recorded)/12);
+  const length=Math.min(duration,sampleDuration/rate);
+  const end=start+length;
+  const volume=sampleGain[slot]*level;
+  const source=audio.createBufferSource(), gain=audio.createGain();
+  source.buffer=samples;
+  source.playbackRate.value=rate;
+  source.connect(gain).connect(audio.destination);
+  gain.gain.setValueAtTime(volume,start);
+  gain.gain.setValueAtTime(volume,end-Math.min(.04,length*.2));
+  gain.gain.linearRampToValueAtTime(0,end);
+  const part={source,gain,start};
+  soundingStrings.add(part);
+  voice=part;
+  source.onended=()=>{
+    soundingStrings.delete(part);
+    if(voice===part)voice=undefined;
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start(start,slot*sampleDuration,length*rate);
+}
+async function playStrings(positions,{spacing=0,duration=sampleDuration,level=1,onPick}={}){
   cancelSound();
   const request=audioRequest;
   try{
     await unlockAudio();
     const samples=await prepareSamples();
     if(request!==audioRequest)return false;
-    const now=audio.currentTime;
     fadeGuitar();
-    const source=audio.createBufferSource();
-    const gain=audio.createGain();
-    const slot=(string-1)*frets.length+fret;
-    const rate=2**(transpose/12);
-    const length=Math.min(duration,sampleDuration/rate);
-    const end=now+length;
-    const volume=sampleGain[slot];
-    source.buffer=samples;
-    source.playbackRate.value=rate;
-    source.connect(gain).connect(audio.destination);
-    gain.gain.setValueAtTime(volume,now);
-    gain.gain.setValueAtTime(volume,end-Math.min(.04,length*.2));
-    gain.gain.linearRampToValueAtTime(0,end);
-    voice={source,gain};
-    source.onended=()=>{
-      if(voice?.source===source)voice=undefined;
-      source.disconnect();
-      gain.disconnect();
-    };
-    source.start(now,slot*sampleDuration,length*rate);
-    studio.strike(string,fret);
+    const now=audio.currentTime;
+    positions.forEach((p,i)=>{
+      scheduleString(samples,p,now+i*spacing,duration,level);
+      if(!onPick)return;
+      if(i===0){onPick(p);return;}
+      const timer=setTimeout(()=>{
+        pluckTimers.delete(timer);
+        if(request===audioRequest&&!document.hidden)onPick(p);
+      },i*spacing*1000);
+      pluckTimers.add(timer);
+    });
     document.getElementById('audio-error').hidden=true;
     return true;
   }catch{
     if(request===audioRequest)document.getElementById('audio-error').hidden=false;
     return false;
   }
+}
+function playFret(string,fret,duration=sampleDuration,transpose=0,light=true){
+  return playStrings([{string,fret,transpose}],{duration,onPick:light?()=>studio.strike(string,fret):null});
+}
+function playVoicing(positions,arpeggio=false,onPick){
+  return playStrings(positions,{spacing:arpeggio ? .33 : .035,
+    level:arpeggio ? .63 : .88/Math.sqrt(positions.length),onPick});
 }
 // Prefer the requested string, then the shortest reach. Only an explicitly
 // selected octave outside the 0–12 range needs a transposed boundary sample.
@@ -125,8 +156,8 @@ function nearestPitch(pitchClass,reference){
   const note=reference+distance;
   return note<40?note+12:note>76?note-12:note;
 }
-function playPosition(p){
-  return playFret(p.string,p.fret,sampleDuration,p.transpose||0);
+function playPosition(p,light=true){
+  return playFret(p.string,p.fret,sampleDuration,p.transpose||0,light);
 }
 function afterSound(delay,callback){
   const request=audioRequest;
@@ -135,13 +166,13 @@ function afterSound(delay,callback){
     if(request===audioRequest && !document.hidden)callback();
   },delay);
 }
-async function hearPair(first,second,button,comparison=false){
-  if(!await playPosition(first))return;
-  const firstPart=comparison?'你的音':'1';
+async function hearPair(first,second,button,comparison=false,firstLabel='1',light=true){
+  if(!await playPosition(first,light))return;
+  const firstPart=comparison?'你的音':firstLabel;
   const secondPart=comparison?'正确音':'目标音';
   button.dataset.listening=firstPart;
   afterSound(720,async()=>{
-    if(!await playPosition(second))return;
+    if(!await playPosition(second,light))return;
     button.dataset.listening=secondPart;
     afterSound(820,()=>delete button.dataset.listening);
   });
