@@ -1,0 +1,62 @@
+#free-practice { padding: 14px 0 18px; }
+#free-practice h2 { font-size: 1.0625rem; }
+.music-row, .music-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.music-row { justify-content: space-between; min-height: 44px; margin-bottom: 9px; }
+#free-practice :is(label,small,p) { color: var(--muted); font-size: .875rem; }
+#free-practice :is(button,select,input,textarea) { touch-action: manipulation; }
+#free-practice button:disabled { opacity: .55; }
+#free-practice :is(input,select,textarea) {
+  min-height: 40px; border: 1px solid var(--edge); background: var(--panel);
+  color: var(--ink); font: inherit; border-radius: 10px; padding: 6px 9px;
+}
+#free-board { --fret-height: 45px; margin-bottom: 6px; }
+#free-board .fret-key { font-variant-numeric: tabular-nums; font-weight: 750; border-radius: 9px; }
+#free-board.choosing .fret-key { font-size: .84rem; color: var(--known); }
+#free-board .fret-key:not(.tonic,.sounding) { background: var(--board); background: color-mix(in srgb,var(--board) 87%,transparent); }
+#free-board .sharp { color: var(--muted); font-weight: 500; font-size: .88rem; }
+#free-board .tonic, #free-board.choosing .fret-key:hover { background: var(--accent-soft); color: var(--accent-text); }
+#free-board .origin { background: #edb746; color: #201708; }
+#free-board .sounding { background: var(--known-fill); border-color: var(--known-line); color: var(--known); }
+#free-board .fret-key:hover { border-color: var(--accent-line); }
+#free-board .fret-key:active { background: var(--accent); color: var(--accent-on); }
+#free-status { min-height: 1.5em; margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+#choose-root, #edit-score, #open-midi { color: var(--accent-text); }
+#play-score, #apply-midi, #edit-score[aria-expanded=true] {
+  color: var(--accent-on); background: var(--accent); border-color: var(--accent-edge);
+}
+#play-score { min-width: 90px; }
+#score-editor, #midi-options { padding: 12px; background: var(--surface); border-radius: 14px; margin: 8px 0; }
+#score-editor small, #midi-options small { display: block; margin-top: 8px; }
+#melody-track { max-width: 100%; }
+#midi-options label { min-width: 0; }
+#score-text { display: block; width: 100%; resize: vertical; font-size: 1.1rem; }
+#score-keys { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit,minmax(34px,1fr)); gap: 5px; }
+#score-keys button { padding: 0; min-height: 39px; border-radius: 8px; }
+#score-tempo { width: 4.5rem; }
+#free-practice :is(#score-error,#free-audio-error):not(:empty) { margin: 8px 0; color: var(--incorrect); }
+#score-preview {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; max-height: 186px;
+  overflow-y: auto; padding: 8px; gap: 3px; margin: 12px 0;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--edge);
+}
+#score-preview:empty { display: none; }
+#score-preview button {
+  min-width: 36px; min-height: 54px; font-size: 1.125rem; border-color: transparent;
+  padding: 0 6px; color: var(--ink); white-space: nowrap;
+}
+#score-preview button[data-short] .degree-number::after {
+  content: ""; position: absolute; inset: 100% -2px auto; border-bottom: 1px solid; margin-top: 1px;
+}
+#score-preview button[data-short="2"] .degree-number::after { border-bottom: 3px double; }
+#score-preview button[data-short] .below { margin-top: 5px; }
+#free-board td.inlay::after { display: none; }
+#free-board thead th:is(:nth-child(5),:nth-child(7),:nth-child(9),:nth-child(11),:nth-child(14)) { color: var(--accent-text); font-weight: 850; }
+#score-preview button.outside { color: var(--incorrect); background: var(--incorrect-fill); }
+#score-preview button:hover, #score-preview [aria-current] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
+@media (max-width: 600px) {
+  #free-board { padding-inline: 3px; }
+  #free-board table { min-width: 495px; }
+  #free-board th:first-child { width: 38px; font-size: .8rem; }
+  #free-practice .music-row button { padding-inline: 10px; }
+  #score-keys { grid-template-columns: repeat(8,1fr); }
+}

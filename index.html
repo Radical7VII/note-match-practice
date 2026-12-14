@@ -407,6 +407,7 @@ details .fretboard { margin-bottom: 8px; }
 #next:active,#degree-next:active{transform:translateY(2px);box-shadow:0 1px 0 #245125}
 .octave-answer-board .fret-pick:is(.found,.revealed){background:#246445;color:#fff;font-weight:700}
 </style>
+<link rel="stylesheet" href="./free-play.css">
 <header class="masthead"><div class="shell brand"><span class="logo" aria-hidden="true">♪</span><h1>音符对对碰</h1><div class="site-actions"><button id="theme-toggle" type="button" title="切换主题" aria-label="切换主题">☾</button><button id="history-toggle" type="button">成绩记录</button></div></div></header>
 <main class="shell">
 <div id="practice-view">
@@ -416,6 +417,7 @@ details .fretboard { margin-bottom: 8px; }
   <a href="#same-note" data-module="find">同音异弦</a>
   <a href="#relative-degrees" data-module="degrees">相对音级</a>
   <a href="#octave-practice" data-module="octave-practice">八度音练习</a>
+  <a href="#free-play" data-module="free">自由弹奏</a>
 </nav>
 <div class="stats">
   <span>第 <b id="number">1</b> 题</span>
@@ -451,6 +453,47 @@ details .fretboard { margin-bottom: 8px; }
   <p id="challenge-summary"></p>
   <p id="challenge-storage" hidden></p>
   <div class="result-actions"><button id="restart-challenge" class="challenge-action" type="button">再挑战 60 秒</button><button id="resume-practice" type="button">继续普通练习</button><button id="result-history" type="button">查看成绩记录</button></div>
+</section>
+<section id="free-practice" aria-label="自由弹奏" hidden>
+  <div class="music-row">
+    <h2 id="root-name">点任意弦品设为 1</h2>
+    <button id="choose-root" hidden>重选 1</button>
+  </div>
+  <div id="free-board" class="fretboard"></div>
+  <p id="free-status" role="status"></p>
+  <div class="music-row">
+    <h2>我的简谱</h2>
+    <div class="music-actions">
+      <button id="edit-score" aria-expanded="false" aria-controls="score-editor">写简谱</button>
+      <button id="open-midi">导入 MIDI</button>
+      <input id="midi-file" type="file" accept=".mid,.midi,audio/midi" hidden>
+    </div>
+  </div>
+  <div id="midi-options" hidden>
+    <div class="music-actions">
+      <label>旋律轨 <select id="melody-track"></select></label>
+      <label>原谱的 1 <select id="source-tonic"></select></label>
+      <button id="apply-midi">载入旋律</button>
+      <button id="cancel-midi">取消</button>
+    </div>
+    <small>载入会替换当前简谱。同拍取最高音，按十六分音符量化，沿用起始速度。</small>
+  </div>
+  <div id="score-editor" hidden>
+    <textarea maxlength="30000" id="score-text" aria-label="输入简谱" placeholder="1 2 3 5 | 6 5 3 2 | 1 - - 0" rows="3" spellcheck="false"></textarea>
+    <div class="music-actions" id="score-keys"></div>
+    <small>每个数字一拍，0 休止，- 延长一拍。用 #4、b7 写升降音，1' 高八度，1, 低八度。用 3/ 或 3// 写半拍或四分之一拍，竖线分小节。</small>
+  </div>
+  <p id="free-audio-error" role="alert" hidden>吉他音频播放失败，请再试一次。</p>
+  <p id="score-error" role="alert"></p>
+  <div id="score-preview" aria-label="简谱预览"></div>
+  <div class="music-row">
+    <div class="music-actions">
+      <button id="play-score">播放</button>
+      <button id="restart-score">回到开头</button>
+    </div>
+    <label>每分钟 <input id="score-tempo" type="number" min="30" max="240" value="90"> 拍</label>
+  </div>
+  <p id="score-hint" role="status"></p>
 </section>
 <section class="card" id="degree-practice" aria-label="相对音级练习" hidden>
 <div class="quiz">
@@ -500,6 +543,7 @@ details .fretboard { margin-bottom: 8px; }
   <details id="history-list" hidden><summary>查看挑战明细</summary><ol class="history-records"></ol></details>
 </section>
 </main>
+<script src="./free-play.js"></script>
 <script>
 const labels=['唱名','简谱','音名'];
 const notes=[['Do','Re','Mi','Fa','Sol','La','Si'],['1','2','3','4','5','6','7'],['C','D','E','F','G','A','B']];
@@ -544,7 +588,7 @@ function loadGuitarAudio(){
   });
   return guitarBytes;
 }
-async function playFret(string,fret){
+async function playFret(string,fret,duration=sampleDuration){
   const Audio=window.AudioContext || window.webkitAudioContext;
   if(!Audio)return;
   const request=++audioRequest;
@@ -574,10 +618,11 @@ async function playFret(string,fret){
       gain.disconnect();
     };
     const offset=((string-1)*frets.length+fret)*sampleDuration;
-    source.start(now,offset,sampleDuration);
+    source.start(now,offset,Math.min(duration,sampleDuration));
     $('#audio-error').hidden=true;
+    $('#free-audio-error').hidden=true;
   }catch{
-    if(request===audioRequest)$('#audio-error').hidden=false;
+    if(request===audioRequest)$(activeModule==='free'?'#free-audio-error':'#audio-error').hidden=false;
   }
 }
 function playNote(){
@@ -1018,7 +1063,7 @@ document.addEventListener('keydown',event=>{
 });
 const moduleLinks=[...document.querySelectorAll('.modules a')];
 function rebaseReviews(){
-  if(!activeModule || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
+  if(!activeModule || activeModule==='free' || isFindMode() || activeModule==='degrees' || isOctavePractice())return;
   const missed=isGuitarMode()?missedFrets:missedNotes;
   for(const review of missed.values())review.due=Math.max(0,review.due-total);
 }
@@ -1028,7 +1073,10 @@ function selectModule(module,withSound=true){
   if($('#challenge-result').hidden)rebaseReviews();
   else leaveChallengeResult();
   if(!$('#history-view').hidden)showHistory(false);
+  if(activeModule==='free')freePlay.stop();
   activeModule=module;
+  const free=module==='free';
+  $('#free-practice').hidden=!free;
   const solfege=module==='solfege';
   const guitar=isGuitarMode();
   for(const link of moduleLinks){
@@ -1040,17 +1088,17 @@ function selectModule(module,withSound=true){
   $('#octave-setting').hidden=!guitar;
   $('#guitar-modes').hidden=!guitar;
   $('#reference').closest('details').hidden=!solfege;
-  $('#scale-reference').hidden=solfege;
+  $('#scale-reference').hidden=solfege || free;
   $('#interval-hint').hidden=solfege;
   resetScore();
   const degrees=module==='degrees' || isOctavePractice();
   clearTimeout(advanceTimer);
   $('#degree-practice').hidden=!degrees;
-  $('#question').hidden=degrees;
-  $('.stats').hidden=degrees;
-  $('.accuracy').hidden=degrees;
+  $('#question').hidden=degrees || free;
+  $('.stats').hidden=degrees || free;
+  $('.accuracy').hidden=degrees || free;
   if(degrees)newDegreeQuestion();
-  else newQuestion(withSound);
+  else if(!free)newQuestion(withSound);
 }
 function syncModule(withSound){
   const match=moduleLinks.find(link=>link.hash && link.hash===location.hash);
@@ -1124,7 +1172,8 @@ $('#practice-view').addEventListener('click',event=>{
   if(button){
     const string=Number(button.dataset.string);
     const fret=Number(button.dataset.fret);
-    playFret(string,fret);
+    if(button.closest('#free-board'))freePlay.pick(string,fret);
+    else playFret(string,fret);
     if(isFindMode() && button.classList.contains('fret-pick'))pickFret(button,string,fret);
   }
   const range=event.target.closest('[data-find-range]');
@@ -1369,6 +1418,7 @@ historyModes.forEach((name,i)=>{
   $('.history-filter').append(button);
 });
 function showHistory(show){
+  if(show && activeModule==='free')freePlay.stop();
   historyView.hidden=!show;
   $('#practice-view').hidden=show;
   $('#history-toggle').textContent=show?'返回练习':'成绩记录';
@@ -1415,6 +1465,7 @@ window.addEventListener('storage',event=>{
 });
 renderTheme();
 loadGuitarAudio().catch(()=>{});
+const freePlay=setupFreePlay();
 syncModule(false);
 </script>
 </html>
