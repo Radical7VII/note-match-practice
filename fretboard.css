@@ -1,0 +1,179 @@
+.fretboard {
+  --height:42px; --string:#acb8bc; --wire:#d1dadd;
+  --anchor:#ffe5ae; --target:#176f61; margin-top:var(--gap);
+}
+[data-theme=dark] .fretboard { --string:#66787d; --wire:#44565b; --anchor:#f2c279; --target:#19896d; }
+.fret-scroll { position:relative; padding:1px 10px 10px 0; background:var(--surface); border-radius:14px; }
+.fretboard table { border-spacing:0; table-layout:fixed; text-align:center; width:100%; }
+.fretboard th { padding:0; height:32px; font-size:.84rem; font-weight:560; color:var(--muted); font-variant-numeric:tabular-nums; }
+.fretboard th:first-child { width:52px; white-space:nowrap; }
+.fretboard thead th:first-child { font-size:.75rem; }
+.fretboard td { background:var(--page); height:var(--height); padding:0; position:relative; border-right:1px solid var(--wire); }
+.fretboard td:first-of-type { background:var(--surface); border-right:3px solid var(--string); }
+.fretboard td::before { content:''; position:absolute; inset:50% 0 auto; height:calc(var(--string-width)*.78); background:var(--string); transform:translateY(-50%); }
+.fretboard td.inlay::after {
+  content:''; position:absolute; left:50%; bottom:0; transform:translate(-50%,50%); z-index:1;
+  width:6px; height:6px; border-radius:50%; background:var(--string);
+}
+.fret-key {
+  position:relative; z-index:2; display:grid; place-items:center; min-width:0; min-height:0; width:100%; height:var(--height); gap:0;
+  padding:0; border:0; background:transparent; color:var(--ink); font-size:1rem; font-weight:640; font-variant-numeric:tabular-nums;
+  --marker:var(--surface); --size:calc(var(--height) - 6px);
+}
+.fret-key:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.fret-key:not(:empty)::before,.fret-key.sounding::before,.fret-key[data-degree-state=revealed]::before {
+  content:''; position:absolute; z-index:-1; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+  width:min(var(--size),91%); height:var(--size); max-height:calc(100% - 2px); border-radius:99px; background:var(--marker);
+}
+.fret-key:has(.note.anchor),.fret-key[data-degree-state=root],#free-board .origin { --marker:var(--anchor); color:#6a4100; font-weight:750; }
+.fret-key:has(.note.target),.fret-key[data-degree-state=target],.fret-key[data-degree-state=revealed] { --marker:var(--target); color:#fff; }
+.fret-key:is([data-degree-state=correct],[data-degree-state=octave],.found,.revealed) {
+  --marker:#087758; color:#fff; animation:pop .26s ease-out;
+}
+.fret-key.missed { --marker:var(--incorrect-fill); color:var(--incorrect); animation:retry .23s; }
+.fret-key:active { background:var(--accent-soft); }
+@media(hover:hover) { .fret-key:hover { background:var(--accent-soft); } }
+.note.target { font-size:1.08rem; }
+#board .fret-key:has(.note) { font-size:.9rem; }
+#board .fret-key:has(.note)::before { width:87%; max-width:52px; }
+#scale-board .fret-key { font-size:.8rem; }
+#scale-board .fret-key::before { width:80%; max-width:48px; height:30px; }
+.degree-number { position:relative; display:inline-block; line-height:1; }
+.degree-dots { position:absolute; left:50%; transform:translateX(-50%); white-space:pre; font-size:8px; line-height:4px; }
+.degree-dots.above { bottom:100%; }
+.degree-dots.below { top:100%; }
+.board-tools { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-bottom:8px; }
+.layout-pick { display:flex; }
+.find-ranges { display:none; }
+.legend,.find-status { display:flex; align-items:center; justify-content:center; margin:8px 0 0; font-weight:500; color:var(--muted); font-size:.84rem; gap:20px; }
+.legend span { display:inline-flex; align-items:center; gap:6px; }
+.legend span::before { content:''; width:10px; height:10px; border-radius:50%; background:var(--anchor); }
+.legend span:last-child::before { background:var(--target); }
+.find-status,.find-board tr[data-found] th { color:var(--accent-text); }
+@media(min-width:601px) and (max-height:800px) {
+  .fretboard { --height:35px; margin-top:12px; }
+}
+@media(max-width:800px) {
+  .fretboard th:first-child { width:42px; }
+  .fretboard th { font-size:.76rem; }
+  .fretboard .fret-key { font-size:.88rem; }
+  #scale-board .fret-key { font-size:.75rem; }
+}
+@media(max-width:680px) {
+  .board-tools { gap:8px; }
+  .board-tools :is(.find-ranges,.layout-pick) { display:flex; padding:3px; gap:2px; }
+  .board-tools .find-ranges { flex:1; }
+  .board-tools button { flex:1; min-height:40px; min-width:44px; padding:4px; font-size:.81rem; }
+  .board-tools .layout-pick button { min-width:clamp(44px,14vw,72px); }
+  .fretboard[data-range=low] :is(th,td)[data-range=high],.fretboard[data-range=high] :is(th,td)[data-range=low] { display:none; }
+  .fretboard { --height:37px; }
+  .fret-scroll { padding:0 4px 6px 0; border-radius:10px; }
+  .fretboard thead th { height:27px; }
+  .fretboard th:first-child { width:32px; }
+  .fretboard thead th:first-child { font-size:0; }
+  .fretboard thead th:first-child::after { content:'品'; font-size:.7rem; }
+  .fretboard tbody th,.fretboard thead th { font-size:.74rem; }
+  .fretboard td.inlay::after { width:5px; height:5px; }
+  .fretboard .fret-key { --size:30px; font-size:.86rem; }
+  .fretboard:not([data-range=high],[data-range=low]) .fret-key::before { width:min(30px,92%); border-radius:7px; }
+  .degree-dots { font-size:7px; line-height:3.6px; }
+  .fretboard:not([data-range=high],[data-range=low]) .fret-key .degree-number:has(.degree-dots) { font-size:.78rem; }
+  #scale-board:not([data-range=high],[data-range=low]) .note { line-height:1.06; font-size:.71rem; }
+  #board .fret-key:has(.note) { font-size:.79rem; }
+  .legend,.find-status { font-size:.78rem; }
+}
+@media(max-width:480px) {
+  #board:not([data-range=high],[data-range=low]) .note { font-size:.73rem; }
+  #board:not([data-range=high],[data-range=low]) .note.long { font-size:.65rem; }
+  #board:not([data-range=high],[data-range=low]) .fret-key:has(.note)::before { width:98%; }
+  #board .fret-key:has(.note)::before { width:94%; }
+  .fretboard tbody th { font-size:.71rem; }
+  .fretboard th:first-child { width:28px; }
+}
+.scale-note span { color:var(--accent-text); padding-left:5px; }
+@media(max-width:680px) {
+  #scale-board:not([data-range=high],[data-range=low]) .scale-note span { display:block; padding:0; }
+  .fretboard:is([data-range=high],[data-range=low]) { --height:44px; }
+  .fretboard:not([data-range=high],[data-range=low]) .note.long { font-size:.65rem; letter-spacing:-.04em; line-height:1.1; }
+  .note.long .suffix { display:block; }
+}
+@media(max-width:600px) and (max-height:750px) {
+  .fretboard:not([data-range=low],[data-range=high]) { --height:29px; }
+  .board-tools { margin-bottom:5px; }
+  .fretboard thead th { height:23px; }
+}
+@media(max-width:600px) and (max-height:649px) {
+  .fretboard:not([data-range=low],[data-range=high]) { --height:28px; margin-top:6px; }
+  .fretboard thead th { height:21px; }
+  .fret-key .degree-number { font-size:.73rem; }
+}
+@media(max-height:510px) and (min-width:601px) and (max-width:1050px) {
+  #board,#degree-board { --height:31px; }
+  #board th:first-child,#degree-board th:first-child { width:31px; }
+  #board thead th:first-child,#degree-board thead th:first-child { font-size:0; }
+  #board .fret-key:has(.note),#degree-board .fret-key { font-size:.76rem; }
+  #board .note.long { font-size:.67rem; line-height:1.1; }
+  #board .note.long .suffix { display:block; }
+  #board .fret-key:has(.note)::before,#degree-board .fret-key:not(:empty)::before { border-radius:7px; }
+}
+
+/* Keep the real buttons upright. In portrait each string occupies one
+   column, so low E is on the left and the nut is at the top. */
+:root[data-neck=vertical] .fretboard {
+  --height:44px;
+  width:100%; max-width:460px; margin-inline:auto;
+}
+:root[data-neck=vertical] .fret-scroll { padding:2px 5px 6px 0; }
+:root[data-neck=vertical] .fretboard table {
+  display:grid; grid-template-columns:32px repeat(6,minmax(0,1fr));
+  grid-template-rows:32px; grid-auto-rows:auto;
+}
+:root[data-neck=vertical] .fretboard :is(thead,tbody,tr) { display:contents; }
+:root[data-neck=vertical] .fretboard :is(th,td) {
+  display:grid; place-items:center; min-width:0; width:auto; height:auto;
+  grid-column:var(--column,1); grid-row:var(--row,1);
+}
+:root[data-neck=vertical] .fretboard th { font-size:.8rem; }
+:root[data-neck=vertical] .fretboard .board-corner { font-size:0; }
+:root[data-neck=vertical] .fretboard .board-corner::after { content:'品'; font-size:.72rem; }
+:root[data-neck=vertical] .fretboard td {
+  border-right:0; border-bottom:1px solid var(--wire); grid-template-columns:minmax(0,1fr);
+}
+:root[data-neck=vertical] .fretboard td:first-of-type { border-bottom:3px solid var(--string); }
+:root[data-neck=vertical] .fretboard td::before {
+  inset:0 auto 0 50%; width:calc(var(--string-width)*.78); height:auto; transform:translateX(-50%);
+}
+:root[data-neck=vertical] .fretboard td.inlay::after {
+  inset:50% auto auto 0; transform:translate(-50%,-50%);
+}
+:root[data-neck=vertical] .fretboard .fret-key { --size:36px; font-size:.98rem; }
+:root[data-neck=vertical] .fretboard .fret-key::before { width:min(var(--size),95%); border-radius:99px; }
+:root[data-neck=vertical] .fretboard .fret-key .degree-number { font-size:.94rem; }
+:root[data-neck=vertical] #board .fret-key .note { font-size:.885rem; }
+:root[data-neck=vertical] #board .note.long .suffix { display:inline; }
+:root[data-neck=vertical] #free-board.choosing .fret-key { font-size:.85rem; }
+:root[data-neck=vertical] #scale-board .note { font-size:.81rem; }
+:root[data-neck=vertical] #scale-board .scale-note span { display:inline; padding-left:4px; }
+@media(max-width:680px) {
+  :root[data-neck=vertical] .fretboard[data-range=low] :is(th,td)[data-range=high],
+  :root[data-neck=vertical] .fretboard[data-range=high] :is(th,td)[data-range=low] { display:none; }
+}
+@media(max-width:365px) {
+  .board-tools { gap:5px; }
+  .board-tools button { font-size:.755rem; padding-inline:2px; }
+  :root[data-neck=vertical] .fretboard table { grid-template-columns:26px repeat(6,minmax(0,1fr)); }
+  :root[data-neck=vertical] #board .fret-key .note.long { font-size:.77rem; }
+}
+
+/* When the neck fills the screen, keep the question, replay or tuning
+   controls close at hand. The score editor scrolls independently of them. */
+@media(min-height:511px) {
+  :root[data-neck=vertical] :is([data-active=guitar],[data-active=find]) .prompt,
+  :root[data-neck=vertical] #degree-practice:not(:has(#ear-setting:not([hidden]) #ear-mode:checked)) .degree-prompt,
+  :root[data-neck=vertical] [data-active=degrees] #degree-practice:has(#ear-mode:checked) .ear-controls,
+  :root[data-neck=vertical] .tuner {
+    position:sticky; top:0; z-index:4; background:var(--page);
+    padding-block:6px; margin-block:0;
+  }
+  :root[data-neck=vertical] .fret-key { scroll-margin-top:70px; }
+}

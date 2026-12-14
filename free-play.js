@@ -79,8 +79,9 @@ function setupFreePlay(){
   const text=$('#score-text'), preview=$('#score-preview'), error=$('#score-error');
   const play=$('#play-score'), tempo=$('#score-tempo'), reset=$('#restart-score');
   const editor=$('#score-editor'), edit=$('#edit-score'), hint=$('#score-hint');
+  const compare=$('#root-compare');
   const storageKey='free-score-v1';
-  let root=null, choosing=true, events=[], buttons=[], current=-1, timer=null;
+  let root=null, lastPosition=null, choosing=true, events=[], buttons=[], current=-1, timer=null;
   board.innerHTML=renderFretboard('自由弹奏指板');
   const keys=[...board.querySelectorAll('.fret-key')];
   const address=p=>p.string+' 弦 '+p.fret+' 品';
@@ -91,8 +92,9 @@ function setupFreePlay(){
   function draw(){
     $('#root-name').textContent=choosing?'点任意弦品设为 1':'1 = '+pitch(root)+' · '+address(root);
     choose.hidden=!root;
+    compare.hidden=true;
     choose.textContent=choosing?'取消':'重选 1';
-    status.textContent=choosing?'空弦和第 1–12 品都能选，包括空白位置。':'金色是选定的 1，绿色是其他的 1。上下点标八度，空白处也能弹。';
+    status.textContent=choosing?'点任意位置，包括空弦和空白处。':'金色是选定的 1。上下点表示八度，空白处也能弹。';
     board.classList.toggle('choosing',choosing);
     keys.forEach((button,i)=>{
       const p=degreePositions[i], distance=p.midi-(root?.midi??0);
@@ -113,16 +115,17 @@ function setupFreePlay(){
     if(timer!==null){
       clearTimeout(timer);
       timer=null;
-      audioRequest++;
-      if(voice)voice.source.stop();
+      stopSound();
     }
-    play.textContent='播放';
+    play.querySelector('span').textContent='播放';
+    play.classList.remove('playing');
   }
   function rewind(){
     stop();
     buttons[current]?.removeAttribute('aria-current');
     current=-1;
     light(null);
+    compare.hidden=true;
     preview.scrollTop=0;
   }
   function pick(string,fret){
@@ -135,12 +138,20 @@ function setupFreePlay(){
       stop();
       buttons[current]?.removeAttribute('aria-current');
       light(p.midi);
-      status.textContent=address(p)+' · '+pitch(p)+'　蓝色标出相同音高的位置。';
+      lastPosition=p;
+      compare.hidden=p.midi===root.midi;
+      status.textContent=address(p)+' · '+pitch(p)+'　已标出相同音高的位置。';
     }
-    playFret(string,fret);
   }
+  compare.onclick=()=>{
+    if(!root || !lastPosition)return;
+    stop();
+    hearPair(root,lastPosition,compare);
+  };
   choose.onclick=()=>{
+    stopSound();
     choosing=!choosing;
+    setFindRange(board,'all');
     draw();
   };
 
@@ -187,9 +198,9 @@ function setupFreePlay(){
     const seconds=note.length*15/Math.min(240,Math.max(30,Number(tempo.value)||90));
     if(note.offset===null){
       light(null);
+      compare.hidden=true;
       status.textContent='休止 · '+note.length/4+' 拍';
-      audioRequest++;
-      if(voice)voice.source.stop();
+      stopSound();
     }else{
       let midi=root.midi+note.offset;
       while(midi<40)midi+=12;
@@ -198,10 +209,9 @@ function setupFreePlay(){
       const positions=degreePositions.filter(p=>p.midi===midi);
       const closest=positions.sort((a,b)=>Math.abs(a.fret-root.fret)-Math.abs(b.fret-root.fret))[0];
       status.textContent=pitch(closest)+' · '+positions.map(address).join('、');
-      const scroller=board.firstElementChild;
-      const cell=keys[degreePositions.indexOf(closest)].parentNode;
-      if(cell.offsetLeft<scroller.scrollLeft+46 || cell.offsetLeft+cell.offsetWidth>scroller.scrollLeft+scroller.clientWidth)
-        scroller.scrollLeft=cell.offsetLeft-scroller.clientWidth/2;
+      if(!positions.some(p=>keys[degreePositions.indexOf(p)].offsetWidth))setFindRange(board,fretRange(closest.fret));
+      lastPosition=closest;
+      compare.hidden=closest.midi===root.midi;
       playFret(closest.string,closest.fret,seconds);
     }
     return seconds;
@@ -213,7 +223,8 @@ function setupFreePlay(){
   }
   play.onclick=()=>{
     if(timer!==null){ stop(); return; }
-    play.textContent='暂停';
+    play.querySelector('span').textContent='暂停';
+    play.classList.add('playing');
     step(current===events.length-1?0:current+1);
   };
   reset.onclick=()=>{
@@ -223,7 +234,7 @@ function setupFreePlay(){
   function showEditor(show){
     editor.hidden=!show;
     edit.setAttribute('aria-expanded',String(show));
-    edit.textContent=show?'收起编辑':'写简谱';
+    edit.querySelector('span').textContent=show?'收起编辑':'写简谱';
     if(show)text.focus();
   }
   edit.onclick=()=>showEditor(editor.hidden);

@@ -1,0 +1,213 @@
+// The 78 CC0 nylon-guitar samples (Meta Open Sound, Vel02Pick) are ordered
+// by string, then fret. Preserve the original take for each position.
+let audio, guitarBytes, guitarBuffer, voice, audioRequest=0;
+const sampleDuration=1.5;
+const sampleGain=[];
+let nextSound, effectBus;
+const audioSettingsKey='noteMatchFeedback';
+let effectsEnabled=true;
+try{effectsEnabled=localStorage.getItem(audioSettingsKey)!=='off';}catch{}
+
+function loadGuitarAudio(){
+  guitarBytes ??=fetch('./audio/nylon-guitar.mp3').then(response=>{
+    if(!response.ok)throw Error('Guitar samples could not be loaded');
+    return response.arrayBuffer();
+  }).catch(error=>{
+    guitarBytes=undefined;
+    throw error;
+  });
+  return guitarBytes;
+}
+function prepareSamples(){
+  guitarBuffer ??=loadGuitarAudio().then(bytes=>audio.decodeAudioData(bytes.slice(0))).then(buffer=>{
+    const channel=buffer.getChannelData(0);
+    for(let i=0;i<78;i++){
+      const start=Math.round(i*sampleDuration*buffer.sampleRate);
+      const end=start+Math.round(.35*buffer.sampleRate);
+      let power=0, peak=0;
+      for(let j=start;j<end;j++){
+        power+=channel[j]**2;
+        peak=Math.max(peak,Math.abs(channel[j]));
+      }
+      const rms=Math.sqrt(power/(end-start));
+      // Partial leveling keeps the string timbres and some playing dynamics.
+      sampleGain[i]=Math.min(2.7,.84/(peak||1),(.078/(rms||1))**.78);
+    }
+    return buffer;
+  }).catch(error=>{
+    guitarBuffer=guitarBytes=undefined;
+    throw error;
+  });
+  return guitarBuffer;
+}
+function unlockAudio(){
+  const Audio=window.AudioContext || window.webkitAudioContext;
+  if(!Audio)throw Error('Web Audio unavailable');
+  audio ??= new Audio({latencyHint:'interactive'});
+  return audio.state==='running'?Promise.resolve():audio.resume();
+}
+function warmUp(){
+  try{ unlockAudio().then(prepareSamples).catch(()=>{}); }catch{}
+}
+document.addEventListener('pointerdown',warmUp,{once:true,capture:true});
+document.addEventListener('keydown',warmUp,{once:true,capture:true});
+
+function fadeGuitar(){
+  if(!voice)return;
+  const now=audio.currentTime;
+  voice.gain.gain.cancelScheduledValues(now);
+  voice.gain.gain.setTargetAtTime(0,now,.007);
+  voice.source.stop(now+.036);
+}
+function stopEffect(){
+  if(effectBus){
+    effectBus.gain.setTargetAtTime(0,audio.currentTime,.004);
+    effectBus=undefined;
+  }
+}
+function cancelSound(){
+  audioRequest++;
+  clearTimeout(nextSound);
+  document.querySelectorAll('[data-listening]').forEach(e=>delete e.dataset.listening);
+  stopEffect();
+}
+function stopSound(){
+  cancelSound();
+  fadeGuitar();
+}
+async function playFret(string,fret,duration=sampleDuration,transpose=0){
+  cancelSound();
+  const request=audioRequest;
+  try{
+    await unlockAudio();
+    const samples=await prepareSamples();
+    if(request!==audioRequest)return false;
+    const now=audio.currentTime;
+    fadeGuitar();
+    const source=audio.createBufferSource();
+    const gain=audio.createGain();
+    const slot=(string-1)*frets.length+fret;
+    const rate=2**(transpose/12);
+    const length=Math.min(duration,sampleDuration/rate);
+    const end=now+length;
+    const volume=sampleGain[slot];
+    source.buffer=samples;
+    source.playbackRate.value=rate;
+    source.connect(gain).connect(audio.destination);
+    gain.gain.setValueAtTime(volume,now);
+    gain.gain.setValueAtTime(volume,end-Math.min(.04,length*.2));
+    gain.gain.linearRampToValueAtTime(0,end);
+    voice={source,gain};
+    source.onended=()=>{
+      if(voice?.source===source)voice=undefined;
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(now,slot*sampleDuration,length*rate);
+    studio.strike(string,fret);
+    document.getElementById('audio-error').hidden=true;
+    return true;
+  }catch{
+    if(request===audioRequest)document.getElementById('audio-error').hidden=false;
+    return false;
+  }
+}
+// Prefer the requested string, then the shortest reach. Only an explicitly
+// selected octave outside the 0–12 range needs a transposed boundary sample.
+function pitchPosition(midi,preferred){
+  const inRange=Math.min(76,Math.max(40,midi));
+  const choices=degreePositions.filter(p=>p.midi===inRange);
+  const p=choices.find(p=>p.string===preferred) || choices[0];
+  return inRange===midi?p:{...p,midi,transpose:midi-inRange};
+}
+function nearestPitch(pitchClass,reference){
+  const distance=((pitchClass-reference)%12+18)%12-6;
+  const note=reference+distance;
+  return note<40?note+12:note>76?note-12:note;
+}
+function playPosition(p){
+  return playFret(p.string,p.fret,sampleDuration,p.transpose||0);
+}
+function afterSound(delay,callback){
+  const request=audioRequest;
+  clearTimeout(nextSound);
+  nextSound=setTimeout(()=>{
+    if(request===audioRequest && !document.hidden)callback();
+  },delay);
+}
+async function hearPair(first,second,button,comparison=false){
+  if(!await playPosition(first))return;
+  const firstPart=comparison?'你的音':'1';
+  const secondPart=comparison?'正确音':'目标音';
+  button.dataset.listening=firstPart;
+  afterSound(720,async()=>{
+    if(!await playPosition(second))return;
+    button.dataset.listening=secondPart;
+    afterSound(820,()=>delete button.dataset.listening);
+  });
+}
+
+// Feedback is on a separate, optional bus. A soft attack leaves the actual
+// pluck exposed. The bright overtones follow the pitch that was just played.
+async function chime(midi,kind){
+  if(!effectsEnabled)return;
+  const request=audioRequest;
+  try{
+    await unlockAudio();
+    if(request!==audioRequest || !effectsEnabled)return;
+    stopEffect();
+    const bus=audio.createGain();
+    effectBus=bus;
+    bus.connect(audio.destination);
+    const now=audio.currentTime;
+    const base=440*2**((midi-69)/12);
+    const harmonic=base*2**Math.ceil(Math.log2(420/base));
+    const quick=kind==='tick'||kind==='fast';
+    const tones=kind==='tick'?[360]:kind==='fast'?[harmonic,harmonic*1.5]:
+      kind==='combo'?[harmonic,harmonic*1.5,harmonic*2]:[harmonic,harmonic*1.5];
+    let remaining=tones.length*2;
+    tones.forEach((hz,i)=>{
+      const start=now+i*(quick ? .055 : .098);
+      for(const partial of [1,2.006]){
+        const end=start+(kind==='tick' ? .032 : quick ? .1 : partial===1 ? .26 : .11);
+        const osc=audio.createOscillator(),gain=audio.createGain();
+        const level=(kind==='tick' ? .025 : quick ? .042 : .071)*(partial===1?1:.16);
+        osc.frequency.setValueAtTime(hz*partial*1.008,start);
+        osc.frequency.exponentialRampToValueAtTime(hz*partial,start+.025);
+        gain.gain.setValueAtTime(.0001,start);
+        gain.gain.exponentialRampToValueAtTime(level,start+.005);
+        gain.gain.exponentialRampToValueAtTime(.0001,end);
+        osc.connect(gain).connect(bus);
+        osc.onended=()=>{
+          gain.disconnect();
+          if(!--remaining){
+            bus.disconnect();
+            if(effectBus===bus)effectBus=undefined;
+          }
+        };
+        osc.start(start);
+        osc.stop(end);
+      }
+    });
+  }catch{ /* Text and color feedback remain independent of audio. */ }
+}
+function setupEffects(){
+  const toggle=document.getElementById('effects-toggle');
+  function sync(){
+    toggle.setAttribute('aria-pressed',String(effectsEnabled));
+    toggle.title=effectsEnabled?'关闭答题音效，保留吉他声':'开启答题音效';
+    toggle.setAttribute('aria-label',toggle.title);
+  }
+  sync();
+  toggle.onclick=()=>{
+    effectsEnabled=!effectsEnabled;
+    sync();
+    if(!effectsEnabled)stopEffect();
+    else chime(60,'fast');
+    try{ localStorage.setItem(audioSettingsKey,effectsEnabled?'on':'off'); }catch{}
+  };
+  document.addEventListener('click',e=>{
+    if(e.target.closest('.board-tools button,#history-toggle,#theme-toggle,.history-filter button, #choose-root, #edit-score, #score-keys button, summary'))
+      chime(60,'tick');
+  });
+}
