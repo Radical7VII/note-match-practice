@@ -13,7 +13,6 @@
 #free-board .fret-key { font-variant-numeric: tabular-nums; font-weight: 750; border-radius: 9px; }
 #free-board.choosing .fret-key { font-size: .84rem; color: var(--known); }
 #free-board .fret-key:not(.tonic,.sounding) { background: var(--board); background: color-mix(in srgb,var(--board) 87%,transparent); }
-#free-board .sharp { color: var(--muted); font-weight: 500; font-size: .88rem; }
 #free-board .tonic, #free-board.choosing .fret-key:hover { background: var(--accent-soft); color: var(--accent-text); }
 #free-board .origin { background: #edb746; color: #201708; }
 #free-board .sounding { background: var(--known-fill); border-color: var(--known-line); color: var(--known); }

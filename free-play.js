@@ -92,17 +92,17 @@ function setupFreePlay(){
     $('#root-name').textContent=choosing?'点任意弦品设为 1':'1 = '+pitch(root)+' · '+address(root);
     choose.hidden=!root;
     choose.textContent=choosing?'取消':'重选 1';
-    status.textContent=choosing?'可选空弦或第 1–12 品。':'金色为选定的 1，绿底为其他的 1。点弦品弹奏，上下点表示高低八度。';
+    status.textContent=choosing?'空弦和第 1–12 品都能选，包括空白位置。':'金色是选定的 1，绿色是其他的 1。上下点标八度，空白处也能弹。';
     board.classList.toggle('choosing',choosing);
     keys.forEach((button,i)=>{
       const p=degreePositions[i], distance=p.midi-(root?.midi??0);
-      const label=degreeLabels[(distance%12+12)%12].split(' / ')[0];
+      const label=scale[(distance%12+12)%12];
       const octave=Math.floor(distance/12);
-      button.replaceChildren(root?renderDegreeNumber(label,octave):pitch(p));
+      button.replaceChildren();
+      if(label)button.append(root?renderDegreeNumber(label,octave):pitch(p));
       button.classList.toggle('tonic',!!root && label==='1');
-      button.classList.toggle('sharp',!!root && label.startsWith('♯'));
       button.classList.toggle('origin',p===root);
-      button.setAttribute('aria-label',address(p)+'，'+pitch(p)+(root?'，'+octaveName(octave)+label:'')+(choosing?'，设为 1':''));
+      button.setAttribute('aria-label',address(p)+'，'+pitch(p)+(root && label?'，'+octaveName(octave)+label:'')+(choosing?'，设为 1':''));
     });
     renderScore();
   }
