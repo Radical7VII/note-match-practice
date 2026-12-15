@@ -146,7 +146,10 @@ function setupDegreeChain(){
     const q=current();
     setFindRange(board,'all');
     draw();
-    if(withSound && q.phase==='play')playPosition(model.cells[q.goal],false);
+    if(withSound && q.phase==='play'){
+      if(model.newOctaveStart(q))listen.click();
+      else playPosition(model.cells[q.goal],false);
+    }
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       title.animate([{opacity:.48,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:180});
     }

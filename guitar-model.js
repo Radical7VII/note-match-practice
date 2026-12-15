@@ -8,6 +8,12 @@ const guitarModel=(()=>{
   const id=p=>p.string+':'+p.fret;
   const location=(string,fret)=>({string,fret,midi:tuning[string]+fret});
   const positions=(first,last)=>Array.from({length:last-first+1},(_,i)=>first+i);
+  const neck=positions(1,6).flatMap(string=>positions(0,12).map(fret=>location(string,fret)));
+  // A pitch-class search accepts unisons. An octave search excludes every
+  // fingering of the original pitch, including those on other strings.
+  function matchingPositions(midi,octavesOnly=false){
+    return neck.filter(p=>pc(p.midi-midi)===0 && (!octavesOnly || p.midi!==midi));
+  }
   const read=digits=>[...digits].map(x=>x==='x'?null:Number(x));
   const shapes=[
     ['C',0,'x32010',0],['A',9,'x02220',-1],['G',7,'320003',0],
@@ -67,7 +73,7 @@ const guitarModel=(()=>{
     const bridge=shape?{key:tonic,name:shape.name}:null;
     return {name,grip,frets,fingers,tones,notes,group,quality,formula,voices,omitted,bridge};
   }));
-  return {keys,steps,tuning,pc,id,location,positions,degree,cycle,shared,groups,chords};
+  return {keys,steps,tuning,pc,id,location,positions,neck,matchingPositions,degree,cycle,shared,groups,chords};
 })();
 // Also usable by the dependency-free music theory checks in _tests.
 if(typeof module!=='undefined'&&module.exports)module.exports=guitarModel;

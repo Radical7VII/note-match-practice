@@ -216,8 +216,9 @@
 }
 #chord-to-caged [data-icon=arrow] { margin-left:auto; }
 
-/* All three relative-degree drills share one entry in the practice menu. */
-#degree-modes { margin-bottom:16px; }
+/* Each family has one menu entry and three directly addressable drills. */
+#degree-modes,#neck-modes { margin-bottom:16px; }
+#neck-modes button:disabled:not([aria-pressed=true]) { opacity:.55; }
 .chain-options,.chain-level,.chain-task,.chain-brief,.chain-summary,.chain-score,.chain-counter {
   display:flex; align-items:center; gap:10px;
 }
@@ -305,7 +306,7 @@
   :root[data-neck=horizontal] #chain-board .board-tools { margin-top:-50px; }
 }
 @media(max-width:680px) {
-  #degree-modes { margin-bottom:10px; }
+  #degree-modes,#neck-modes { margin-bottom:10px; }
   [data-active=degrees] .ear-controls .degree-streak { display:inline-flex; }
   .chain-options { justify-content:space-between; gap:6px; }
   #chain-mode { padding:2px 6px; font-size:.88rem; }
@@ -341,6 +342,7 @@
   #chain-title { gap:6px; }
 }
 @media(max-height:510px) and (min-width:600px) {
+  #neck-modes { margin-bottom:4px; }
   #degree-modes:has([data-degree-mode=chain][aria-pressed=true]) { max-width:46%; margin-bottom:0; }
   #chain-practice .chain-options { margin:-46px 0 4px auto; max-width:52%; justify-content:flex-end; gap:10px; }
   .chain-level:not([hidden]) + #chain-origin { display:none; }

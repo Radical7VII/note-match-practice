@@ -13,6 +13,7 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   });
   const index=(string,fret)=>(string-1)*13+fret;
   const distance=(a,b)=>cells[b].midi-cells[a].midi;
+  const newOctaveStart=q=>q.mode==='octave' && q.previous!==null && distance(q.previous,q.from)%12!==0;
   const address=i=>cells[i].string+' 弦 '+cells[i].fret+' 品';
   const pick=arr=>arr[Math.floor(random()*arr.length)];
   const validCell=n=>Number.isInteger(n)&&n>=0&&n<78;
@@ -89,7 +90,7 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     const text=['同弦 · 移 1–2 品','同品 · 换邻弦','斜移 · 邻弦 1–2 品',
       '隔一根弦 · 3 品内','相差八度 · 弦不限',
       '全指板 · 注意八度','只在 '+cells[q.goal].string+' 弦'];
-    return (q.review?(q.review.step?'隔天复习 · ':'再练 · '):'')+text[q.route];
+    return (q.review?(q.review.step?'隔天复习 · ':'再练 · '):newOctaveStart(q)?'新起音 · ':'')+text[q.route];
   }
   function constraint(q){
     return ['同弦 ±1 或 2 品','同品邻弦','邻弦 ±1 或 2 品','隔弦 ±3 品内',
@@ -137,34 +138,37 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     // tonic no longer rotates, retry that square after extra spacing.
     const due=exclude===null && !q.review && (ready.find(m=>m.source!==q.from) ||
       ready.find(m=>m.wait<=-5));
-    const options=fixed>=0?[fixed]:mix[q.level-1];
-    let route=due?.route ?? (q.previous===null?options[0]:pick(options));
-    let choices=pool(q,route);
-    if(!choices.length){
-      route=options.find(r=>pool(q,r).length)??0;
-      choices=pool(q,route);
-    }
+    const options=due?[due.route]:fixed>=0?[fixed]:mix[q.level-1];
+    // Compare across motion types before committing to one. At a string
+    // boundary the initially favoured route can lead straight back.
+    let choices=[...new Set(options)].flatMap(route=>
+      (due?reviewOptions(q,due):pool(q,route)).map(i=>({route,i})));
     const prefer=test=>{
-      const matches=choices.filter(test);
+      const matches=choices.filter(({i,route})=>test(i,route));
       if(matches.length)choices=matches;
     };
-    if(due){
-      choices=reviewOptions(q,due);
-    }else{
+    if(!due){
       const setup=upcoming[0];
       if(setup && !validCell(exclude)){
         prefer(i=>(i!==setup.source || setup.wait<=-5) && reviewOptions({...q,from:i},setup).length);
       }
       if(validCell(exclude))prefer(i=>distance(exclude,i)!==0);
       if(validCell(q.previous))prefer(i=>distance(q.previous,i)!==0);
-      prefer(i=>!q.recent.includes(cells[i].midi));
+      const start=cells[q.from].midi;
+      prefer(i=>!q.recent.some((p,n)=>p===start && q.recent[n+1]===cells[i].midi));
+      if(q.moves?.length===2 && q.moves[0]===q.moves[1])prefer((i,r)=>r!==q.moves[0]);
+      const last=q.recent.slice(-4);
+      prefer(i=>!last.includes(cells[i].midi));
       if(q.previous===null && fixed===4)prefer(i=>distance(q.from,i)>0);
-      if(route===6 && random()<.55)prefer(i=>Math.abs(distance(q.from,i))>=15);
-      if(route===5 && random()<.7)prefer(i=>Math.abs(distance(q.from,i))>12);
     }
+    const available=options.filter(r=>choices.some(c=>c.route===r));
+    const route=q.previous===null || fixed>=0 || due?available[0]:pick(available);
+    choices=choices.filter(c=>c.route===route);
+    if(!due && route===6 && random()<.55)prefer(i=>Math.abs(distance(q.from,i))>=15);
+    if(!due && route===5 && random()<.7)prefer(i=>Math.abs(distance(q.from,i))>12);
     q.route=route;
     q.review=due||null;
-    q.goal=pick(choices);
+    q.goal=pick(choices).i;
     q.bad=q.hit=null;
     q.assisted=false;
     q.octaveMiss=false;
@@ -257,7 +261,17 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     q.level=q.nextLevel;
     q.previous=q.from;
     q.from=q.hit??q.goal;
-    q.recent=q.recent.concat(cells[q.previous].midi).slice(-4);
+    q.recent=q.recent.concat(cells[q.previous].midi).slice(-12);
+    q.moves=(q.moves??[]).concat(q.route).slice(-2);
+    // An uninterrupted run of exact octaves can only ever name ONE
+    // degree. Practise them in pairs, then anchor the next pair to a new
+    // degree in the same key. MIDI 52–64 supports both directions.
+    if(q.mode==='octave' && q.recent.length>=2 && q.recent.at(-2)%12===cells[q.from].midi%12){
+      const seen=new Set(q.recent.map(midi=>midi%12));
+      const starts=cells.filter(p=>p.midi>=52 && p.midi<=64 && degree(q.home,p.i).num);
+      const fresh=starts.filter(p=>!seen.has(p.midi%12));
+      q.from=pick(fresh.length?fresh:starts.filter(p=>distance(q.previous,p.i)%12!==0)).i;
+    }
     return choose(q);
   }
   function rekey(q){
@@ -265,6 +279,7 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     q.home=q.from=root(q.mode==='auto'?q.level:2,q.home);
     q.previous=null;
     q.recent=[];
+    q.moves=[];
     choose(q);
   }
   function shift(q,by){
@@ -295,7 +310,8 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
       (q.phase!=='pass'||correct(q,q.hit)) && (q.phase==='play'||q.history?.length>0) &&
       list(q.history,10,s=>typeof s==='boolean') &&
       Number.isSafeInteger(q.total) && q.total>=q.history.length && q.total>=q.run &&
-      list(q.pace,3,n=>[0,1,2].includes(n)) && list(q.recent,4,Number.isInteger) &&
+      list(q.pace,3,n=>[0,1,2].includes(n)) && list(q.recent,12,Number.isInteger) &&
+      (q.moves===undefined||list(q.moves,2,validRoute)) &&
       list(q.weak,20,item) && (q.review===null||item(q.review)) &&
       list(q.recall,10,s=>typeof s==='boolean') &&
       (q.probe===null || q.probe && validRoute(q.probe.route) && validCell(q.probe.source) &&
@@ -326,6 +342,6 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     return session;
   }
   return {cells,index,levels,modes,drills,degree,address,prompt,constraint,correct,solutions,error,hits,skills,pending,gaps,bands,
-    create,active,resume,submit,next,select,shift,adapt,rekey,questionNumber,paceLabel,insight,peek};
+    create,active,resume,submit,next,select,shift,adapt,rekey,questionNumber,paceLabel,insight,peek,newOctaveStart};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=makeChainModel;

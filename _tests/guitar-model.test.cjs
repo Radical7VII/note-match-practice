@@ -3,6 +3,25 @@ const assert=require('node:assert/strict');
 const {chords,cycle,id,shared,degree}=require('../guitar-model.js');
 const tuning=[null,64,59,55,50,45,40];
 const unique=notes=>[...new Set(notes)].sort((a,b)=>a-b);
+
+test('Full-board note and octave searches agree on all 78 roots except for exact unisons',()=>{
+  const {neck,matchingPositions}=require('../guitar-model.js');
+  assert.equal(neck.length,78);
+  for(const root of neck){
+    const midi=tuning[root.string]+root.fret;
+    const matches=matchingPositions(midi);
+    const octaves=matchingPositions(midi,true);
+    assert.ok(octaves.length>0);
+    assert.deepEqual(matches,matchingPositions(midi%12));
+    for(const [i,p] of neck.entries()){
+      const delta=tuning[1+Math.floor(i/13)]+i%13-midi;
+      assert.equal(matches.includes(p),delta%12===0);
+      assert.equal(octaves.includes(p),[12,24,36].includes(Math.abs(delta)));
+    }
+  }
+  assert.ok(matchingPositions(40,true).some(p=>p.string===1 && p.fret===12));
+  assert.ok(!matchingPositions(64,true).some(p=>p.string===2 && p.fret===5));
+});
 const classes=(notes,tonic)=>unique(notes.map(p=>(tuning[p.string]+p.fret-tonic+12)%12));
 const pitch=name=>({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[name[0]]+(name[1]==='♯'?1:name[1]==='♭'?-1:0);
 

@@ -255,7 +255,7 @@ test('Practice switches and reloads preserve first tries and missed notes, with 
   }
 });
 
-test('Every drill continues at the actual landing position through 1,200 questions and manual key changes',()=>{
+test('The chain continues at the landing position, except for a fresh octave pair, over 1,200 questions per drill',()=>{
   let clock=123;
   const random=generator(571),m=makeChain(guitar,random,()=>clock);
   for(const mode of m.modes){
@@ -295,7 +295,10 @@ test('Every drill continues at the actual landing position through 1,200 questio
       assert.equal(m.questionNumber(q),k+1);
       m.next(q);
       assert.equal(q.home,home);
-      assert.equal(q.from,skip?goal:picked);
+      const newPair=mode==='octave' && k%71%2===1;
+      assert.equal(m.newOctaveStart(q),newPair);
+      if(newPair)assert.notEqual(pitch(q.from)%12,pitch(source)%12);
+      else assert.equal(q.from,skip?goal:picked);
       assert.equal(m.questionNumber(q),k+2);
       if(k%71===70){
         const history=q.history.slice(),level=q.level,weak=structuredClone(q.weak);
@@ -315,6 +318,50 @@ test('Every drill continues at the actual landing position through 1,200 questio
     if(mode==='auto'){
       assert.equal(routes.size,7);
       assert.ok(registers.size>=5);
+    }
+  }
+});
+
+test('Fixed octave pairs rotate through every degree without changing the tonic or losing a saved landing',()=>{
+  const m=makeChain(guitar,generator(315));
+  const s=m.create();
+  m.select(s,'octave');
+  const home=m.active(s).home;
+  const last=[];
+  for(let n=0;n<70;n++){
+    const q=m.active(s);
+    assert.equal(q.total,n*2);
+    assert.equal(q.home,home);
+    assert.equal(m.newOctaveStart(q),n>0);
+    const num=m.degree(home,q.from).num;
+    assert.ok(num>=1 && num<=7 && !last.includes(num));
+    if(n)assert.match(m.prompt(q),/新起音/);
+    last.push(num);
+    if(last.length===7)last.shift();
+    const goal=m.solutions(q).at(-1);
+    assert.equal(Math.abs(interval(q)),12);
+    assert.ok(m.submit(q,goal,1500));
+    m.next(q);
+    assert.equal(q.from,goal);
+    assert.equal(m.newOctaveStart(q),false);
+    assert.equal(Math.abs(interval(q)),12);
+    assert.equal(m.degree(home,q.goal).num,num);
+    right(m,q);
+    assert.deepEqual(m.resume(s),s);
+  }
+});
+
+test('Auto avoids immediate reversals if another motion in the level is possible',()=>{
+  const m=makeChain(guitar,generator(42));
+  for(let level=1;level<=5;level++){
+    const q=m.active(m.create());
+    for(let i=0;i<400;i++){
+      const previous=q.from;
+      m.submit(q,q.goal);
+      q.nextLevel=level;
+      m.next(q);
+      assert.notEqual(pitch(q.goal),pitch(previous));
+      assert.ok(m.solutions(q).length);
     }
   }
 });
