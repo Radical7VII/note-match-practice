@@ -169,8 +169,9 @@
    controls close at hand. The score editor scrolls independently of them. */
 @media(min-height:511px) {
   :root[data-neck=vertical] :is([data-active=guitar],[data-active=find]) .prompt,
-  :root[data-neck=vertical] #degree-practice:not(:has(#ear-setting:not([hidden]) #ear-mode:checked)) .degree-prompt,
-  :root[data-neck=vertical] [data-active=degrees] #degree-practice:has(#ear-mode:checked) .ear-controls,
+  :root[data-neck=vertical] #degree-practice:not([data-variant=ear]) .degree-prompt,
+  :root[data-neck=vertical] #degree-practice[data-variant=ear] .ear-controls,
+  :root[data-neck=vertical] .chain-prompt,
   :root[data-neck=vertical] .tuner {
     position:sticky; top:0; z-index:4; background:var(--page);
     padding-block:6px; margin-block:0;
