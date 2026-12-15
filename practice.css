@@ -198,17 +198,6 @@
   #chord-choices button { min-height:46px; }
 }
 
-#ear-options { display:flex; align-items:center; gap:19px; margin:6px 0 0; border-top:1px solid var(--line); padding-top:5px; }
-#ear-options .switch { min-height:44px; }
-#hear-tonic { color:var(--accent-text); margin-left:auto; min-height:44px; font-size:.86rem; padding:6px 10px; border:0; background:var(--surface); }
-@media(max-width:380px){
-  #ear-options { gap:10px; }
-  #ear-options .switch { gap:4px; font-size:.78rem; }
-  #hear-tonic { padding-inline:6px; font-size:.78rem; }
-}
-@media(max-height:510px) and (min-width:601px) and (max-width:1050px){
-  #ear-options { grid-column:1 / -1; }
-}
 .chord-label b { color:var(--accent-text); margin-block:2px 3px; font-size:.88rem; }
 #chord-to-caged {
   width:100%; min-height:46px; margin-bottom:10px; padding-inline:12px;
@@ -216,9 +205,15 @@
 }
 #chord-to-caged [data-icon=arrow] { margin-left:auto; }
 
-/* Each family has one menu entry and three directly addressable drills. */
-#degree-modes,#neck-modes { margin-bottom:16px; }
-#neck-modes button:disabled:not([aria-pressed=true]) { opacity:.55; }
+#chain-format { margin-bottom:16px; }
+#review-basics { margin-top:12px; color:var(--accent-text); }
+#chain-record { color:var(--accent-text); font-weight:600; }
+#chain-practice[data-format=pitch] #chain-title { gap:6px; }
+#chain-practice[data-format=pitch] #chain-title .degree-number { font-size:1.28em; }
+@media(max-width:420px){
+  #chain-practice[data-format=pitch] #chain-title { gap:4px; font-size:clamp(.78rem,3.9vw,1rem); }
+  #chain-practice[data-format=pitch] #chain-board .degree-number { font-size:clamp(.57rem,2.65vw,.74rem); letter-spacing:-.04em; }
+}
 .chain-options,.chain-level,.chain-task,.chain-brief,.chain-summary,.chain-score,.chain-counter {
   display:flex; align-items:center; gap:10px;
 }
@@ -306,8 +301,7 @@
   :root[data-neck=horizontal] #chain-board .board-tools { margin-top:-50px; }
 }
 @media(max-width:680px) {
-  #degree-modes,#neck-modes { margin-bottom:10px; }
-  [data-active=degrees] .ear-controls .degree-streak { display:inline-flex; }
+  #chain-format { margin-bottom:10px; }
   .chain-options { justify-content:space-between; gap:6px; }
   #chain-mode { padding:2px 6px; font-size:.88rem; }
   #chain-origin { font-size:.8rem; }
@@ -342,8 +336,7 @@
   #chain-title { gap:6px; }
 }
 @media(max-height:510px) and (min-width:600px) {
-  #neck-modes { margin-bottom:4px; }
-  #degree-modes:has([data-degree-mode=chain][aria-pressed=true]) { max-width:46%; margin-bottom:0; }
+  #chain-format { max-width:46%; margin-bottom:0; }
   #chain-practice .chain-options { margin:-46px 0 4px auto; max-width:52%; justify-content:flex-end; gap:10px; }
   .chain-level:not([hidden]) + #chain-origin { display:none; }
   .chain-prompt { margin-top:8px; }

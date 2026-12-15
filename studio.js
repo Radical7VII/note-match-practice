@@ -38,10 +38,8 @@ const studio=(()=>{
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function question(){
-    if(layout==='vertical' && window.scrollY>0)keepQuestionVisible();
     if(reduced.matches)return;
-    const node=document.querySelector('#practice-view[data-active=solfege] #symbol') ||
-      document.querySelector('#question:not([hidden]) #instruction') || document.getElementById('degree-instructions');
+    const node=document.getElementById('symbol');
     node.animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],
       {duration:190,easing:'ease-out'});
   }
@@ -50,8 +48,6 @@ const studio=(()=>{
     const deck=document.getElementById('practice-view');
     const button=deck.querySelector('#question:not([hidden]) #listen');
     if(button)button.animate([{opacity:.5},{opacity:1}],{duration:260});
-    // Don't give away the string or fret during an ear-only question.
-    if(earMode() && !document.querySelector('#degree-result').textContent)return;
     for(const key of deck.querySelectorAll('.fret-key[data-string="'+string+'"][data-fret="'+fret+'"]')){
       if(!key.offsetWidth)continue;
       key.animate([{backgroundColor:'rgba(39,174,138,.28)'},{backgroundColor:'transparent'}],{duration:320});
@@ -71,29 +67,6 @@ const studio=(()=>{
       button.setAttribute('aria-pressed',button.dataset.neckOption===layout);
     try{ localStorage.setItem(layoutKey,layout); }catch{}
   }
-  // A full portrait neck may be taller than the space above the answer keys.
-  // If the next position is offscreen, bring just that part of the neck back.
-  function keepQuestionVisible(){
-    const deck=document.getElementById('practice-view');
-    const board=deck.querySelector('#question:not([hidden]) #board:not([hidden]), #degree-practice:not([hidden]) #degree-board');
-    if(!board || earMode())return;
-    const prompt=board.closest('section').querySelector('.display');
-    const margin=(getComputedStyle(prompt).position==='sticky'?prompt.offsetHeight:0)+12;
-    const target=board.querySelector('.note.target, [data-degree-state=target]');
-    const known=board.querySelector('.note.anchor, [data-degree-state=root]');
-    const rect=node=>(node.closest('button')||node).getBoundingClientRect();
-    const main=rect(target || known || board.querySelector('.fret-scroll'));
-    let top=main.top, bottom=main.bottom;
-    if(target && known){
-      const anchor=rect(known);
-      if(Math.max(bottom,anchor.bottom)-Math.min(top,anchor.top)<innerHeight-margin-16){
-        top=Math.min(top,anchor.top);
-        bottom=Math.max(bottom,anchor.bottom);
-      }
-    }
-    const shift=top<margin?top-margin:target && bottom>innerHeight?bottom-innerHeight+12:0;
-    if(shift)window.scrollBy({top:shift,behavior:reduced.matches?'instant':'smooth'});
-  }
   function fretDirection(key){
     const horizontal={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
     const vertical={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -111,36 +84,9 @@ const studio=(()=>{
       '<button type="button" data-neck-option="horizontal" aria-pressed="'+(layout==='horizontal')+'">横排</button>'+
       '<button type="button" data-neck-option="vertical" aria-pressed="'+(layout==='vertical')+'">竖排</button></div></div>';
   }
-  function fitPair(board,anchor,target){
-    // Both marks must stay in view, including when a pair straddles the sixth fret.
-    const range=fretRange(anchor);
-    const zoom=board.dataset.range && board.dataset.range!=='all';
-    setFindRange(board,zoom && range===fretRange(target)?range:'all');
-  }
-  function keyLabel(button,label){
-    const parts=label.split(' / ');
-    button.textContent=parts[0];
-    if(parts.length===2){
-      const second=document.createElement('span');
-      second.className='equivalent';
-      second.textContent=parts[1];
-      button.setAttribute('aria-label',label);
-      button.append(second);
-    }
-  }
-  function fretLabel(note){
-    if(note.textContent.length<3)return;
-    const pieces=note.textContent.match(/^([A-Za-z]+|[♯♭][0-9])(.+)$/);
-    if(!pieces)return;
-    note.classList.add('long');
-    const suffix=document.createElement('span');
-    suffix.className='suffix';
-    suffix.textContent=pieces[2];
-    note.replaceChildren(pieces[1],suffix);
-  }
   function showResult(button){
     if(button.getBoundingClientRect().bottom>window.innerHeight-8)
       button.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
   }
-  return {strike,question,keyLabel,fretLabel,boardTools,setLayout,fretDirection,fitPair,showResult};
+  return {strike,question,boardTools,setLayout,fretDirection,showResult};
 })();

@@ -6,14 +6,14 @@ function setupCaged(){
   const next=$('#caged-next'), listen=$('#caged-listen'), hint=$('#caged-hint'), study=$('#caged-study');
   let key=0, mode='root', index=0, direction=1, layer='chord', studyOpen=false;
   let scope=matchMedia('(max-width:680px)').matches?'focus':'all';
-  let shapes, shape, neighbor, known, goals, previousGoal, finished, helped, hinted, run=0;
+  let shapes, shape, neighbor, goals, finished, helped, hinted, run=0;
   const found=new Set(), misses=new Set(), clearShapes=new Set();
   const address=p=>p.string+' 弦 '+p.fret+' 品';
   const names=list=>list.map(address).join('、');
   const stringsOf=list=>[...new Set(list.map(p=>p.string))].join('、')+' 弦';
   const landmark=p=>degree(p,key);
   const isLink=()=>mode==='link' && !studyOpen;
-  const zoneStart=()=>studyOpen?layer==='chord'?shape.base:shape.start:mode==='degree'?shape.start:shape.base;
+  const zoneStart=()=>studyOpen && layer!=='chord'?shape.start:shape.base;
   const zoneEnd=()=>isLink()?neighbor.end:shape.end;
   const linkName=()=>direction===1?shape.name+' 型 → '+neighbor.name+' 型':neighbor.name+' 型 → '+shape.name+' 型';
   const layerNotes=()=>layer==='chord'?shape.chord:layer==='scale'?shape.scale:
@@ -24,7 +24,7 @@ function setupCaged(){
     const settings=JSON.parse(localStorage.getItem('caged-settings-v1'));
     if(Number.isInteger(settings?.key)&&keys[settings.key])key=settings.key;
     if(['focus','all'].includes(settings?.scope))scope=settings.scope;
-    if(['root','grip','link','degree'].includes(settings?.mode))mode=settings.mode;
+    if(['root','grip','link'].includes(settings?.mode))mode=settings.mode;
   }catch{}
   keySelect.value=String(key);
   function save(){
@@ -90,14 +90,9 @@ function setupCaged(){
       for(const p of layerNotes())displayNote(p,landmark(p).number===1?'anchor':'tone');
       return;
     }
-    if(mode==='degree'){
-      if(finished)for(const p of shape.scale)displayNote(p,'tone');
-      displayNote(known,'anchor');
-    }else{
-      for(const p of (isLink()?[...shape.chord,...neighbor.chord]:shape.chord)){
-        if(goals.some(g=>id(g)===id(p)))continue;
-        displayNote(p,landmark(p).number===1?'anchor':'tone');
-      }
+    for(const p of (isLink()?[...shape.chord,...neighbor.chord]:shape.chord)){
+      if(goals.some(g=>id(g)===id(p)))continue;
+      displayNote(p,landmark(p).number===1?'anchor':'tone');
     }
     if(!finished)for(const missed of misses)displayCross(cells.get(missed).p);
     for(const p of goals){
@@ -110,7 +105,7 @@ function setupCaged(){
     for(const b of layers.children)b.setAttribute('aria-pressed',b.dataset.layer===layer);
     for(const [i,b] of [...path.children].entries()){
       const s=isLink()&&index===4&&i===0?neighbor:shapes[i];
-      const first=(studyOpen?layer!=='chord':mode==='degree')?s.start:s.base;
+      const first=(studyOpen&&layer!=='chord')?s.start:s.base;
       b.querySelector('span').textContent=s.name+' 型';
       b.querySelector('small').textContent=first+'–'+s.end+' 品';
       b.setAttribute('aria-pressed',index===i);
@@ -131,13 +126,10 @@ function setupCaged(){
       title.textContent=shape.name+' 型，找出 '+goals.length+' 个根音 '+name;
     }else if(mode==='grip'){
       title.textContent='用 '+shape.name+' 型补齐 '+name+' 和弦';
-    }else if(isLink()){
-      title.textContent=linkName()+'，找出共用的根音 '+name;
     }else{
-      const a=landmark(known), b=landmark(goals[0]);
-      title.append('从 ',renderDegreeNumber(a.number,a.octave),' 出发，在 '+goals[0].string+' 弦找 ',renderDegreeNumber(b.number,b.octave));
+      title.textContent=linkName()+'，找出共用的根音 '+name;
     }
-    listen.querySelector('span').textContent=studyOpen?'听分解':mode==='degree'?'连听':mode==='grip'?'听和弦':'听根音';
+    listen.querySelector('span').textContent=studyOpen?'听分解':mode==='grip'?'听和弦':'听根音';
     if(studyOpen){
       status.textContent=layer==='chord'?'金色是根音 1，其余是 3 和 5。':'金色是根音 1，点任意弦品试听。';
       progress.textContent=shape.name+' 型 · '+zoneStart()+'–'+shape.end+' 品';
@@ -168,8 +160,7 @@ function setupCaged(){
     if(studyOpen){
       const notes=layerNotes().slice().sort((a,b)=>a.midi-b.midi||b.string-a.string);
       playStrings(notes,{spacing:.27,duration:.65,level:.78,onPick:p=>studio.strike(p.string,p.fret)});
-    }else if(mode==='degree')hearPair(known,goals[0],listen,false,'起音',false);
-    else if(mode==='grip')playVoicing(shape.chord);
+    }else if(mode==='grip')playVoicing(shape.chord);
     else playPosition(goals[0],false);
   }
   function makeQuestion(withSound=true){
@@ -181,15 +172,9 @@ function setupCaged(){
     neighbor=shapes[index+1];
     found.clear();misses.clear();
     finished=helped=hinted=false;
-    if(mode==='degree'){
-      const group=shape.scale;
-      const target=shuffled(group.filter(p=>id(p)!==previousGoal))[0];
-      previousGoal=id(target);
-      goals=[target];
-      known=shuffled(group.filter(p=>p.midi!==target.midi))[0];
-    }else if(mode==='grip')goals=shape.chord.filter(p=>landmark(p).number!==1);
+    if(mode==='grip')goals=shape.chord.filter(p=>landmark(p).number!==1);
     else goals=mode==='link'?shared(shape,neighbor):shape.roots;
-    setStatus(mode==='degree'?'金色是起音，点出目标音的位置。':
+    setStatus(
       mode==='grip'?'金色是 1，请补齐 3 和 5。':
       mode==='link'?'找出两个指型共有的 '+goals.length+' 个 1。':'已标出 3 和 5，在高亮区找 1。');
     guide(); labels(); drawMarks();
@@ -235,7 +220,6 @@ function setupCaged(){
       displayCross(p);
       const d=landmark(p);
       setStatus(p.fret<zoneStart()||p.fret>zoneEnd()?'试试高亮的把位。':
-        mode==='degree'&&p.string!==goals[0].string?'在 '+goals[0].string+' 弦上找。':
         d.number===1&&isLink()?'这是根音，再找两个指型共用的位置。':
         (d.number?'这里是 '+d.number+' 级。':'这里是音阶外的音。')+'再试试。','incorrect');
       return;
@@ -296,10 +280,7 @@ function setupCaged(){
     helped=hinted=true;
     const missing=goals.filter(p=>!found.has(id(p)));
     labels();drawMarks();
-    if(mode==='degree'){
-      const p=missing[0], diff=p.midi-known.midi;
-      setStatus('目标比起音'+(diff>0?'高':'低')+Math.abs(diff)+' 个半音，在 '+p.string+' 弦。');
-    }else if(mode==='grip'){
+    if(mode==='grip'){
       setStatus(missing.map(p=>p.string+' 弦找 '+landmark(p).number).join('，')+'。');
     }else setStatus('留意 '+stringsOf(missing)+' 的高亮位置。');
   };

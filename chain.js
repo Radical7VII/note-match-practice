@@ -53,8 +53,12 @@ function setupDegreeChain(){
   let session,keys,hosts,hintTimer,startedAt=null,active=false;
   const current=()=>model.active(session);
   const note=i=>model.degree(current().home,i);
-  const symbol=i=>renderDegreeNumber(note(i).num,note(i).octave);
+  const formats=$('#chain-format');
+  let format='degree';
+  const pitch=i=>pitches[model.cells[i].midi%12]+octaveOf(model.cells[i].midi);
+  const symbol=i=>format==='pitch'?renderDegreeNumber(pitch(i),0):renderDegreeNumber(note(i).num,note(i).octave);
   function spoken(i){
+    if(format==='pitch')return pitch(i);
     const {num,octave}=note(i);
     const register=octave?(octave>0?'高':'低')+Math.abs(octave)+'个八度的':'';
     return register+num+' 级';
@@ -120,9 +124,15 @@ function setupDegreeChain(){
     easier.disabled=!change || q.level<=1;
     harder.disabled=!change || q.level>=5;
     $('#chain-level').textContent=q.level+' / 5 · '+model.levels[q.level-1];
-    $('#chain-origin').textContent='1 在 '+model.address(q.home);
-    title.replaceChildren(symbol(q.from),' → ',symbol(q.goal));
-    title.setAttribute('aria-label','从'+spoken(q.from)+'到'+spoken(q.goal));
+    for(const b of formats.children){
+      b.setAttribute('aria-pressed',b.dataset.format===format);
+      b.disabled=q.phase==='pass';
+    }
+    $('#chain-practice').dataset.format=format;
+    $('#chain-origin').textContent=(format==='pitch'?pitch(q.home):'1')+' 在 '+model.address(q.home);
+    const blind=format==='ear' && q.phase==='play';
+    title.replaceChildren(symbol(q.from),' → ',blind?renderDegreeNumber('?',0):symbol(q.goal));
+    title.setAttribute('aria-label','从'+spoken(q.from)+(blind?'出发，听第二个音找位置':'到'+spoken(q.goal)));
     status.dataset.state=q.phase==='play' && q.bad!==null?'retry':q.phase;
     const shift=q.level===q.nextLevel?'':(q.level<q.nextLevel?' · 升至 ':' · 回到 ')+q.nextLevel+' 档';
     if(q.phase==='pass'){
@@ -132,7 +142,7 @@ function setupDegreeChain(){
       status.textContent='答案在 '+model.address(q.goal)+(model.solutions(q).length>1?' 等绿色位置':'')+shift;
     }else if(q.bad!==null){
       status.textContent=model.error(q);
-    }else status.textContent=model.prompt(q);
+    }else status.textContent=(format==='ear' && !q.total?'听第二个音 · ':'')+model.prompt(q);
     $('#chain-reminder').hidden=status.dataset.state!=='retry';
     $('#chain-reminder').textContent=model.constraint(q);
     drawBoard(q);
@@ -147,7 +157,7 @@ function setupDegreeChain(){
     setFindRange(board,'all');
     draw();
     if(withSound && q.phase==='play'){
-      if(model.newOctaveStart(q))listen.click();
+      if(format==='ear' || model.newOctaveStart(q))listen.click();
       else playPosition(model.cells[q.goal],false);
     }
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -183,6 +193,8 @@ function setupDegreeChain(){
       keys=Array.from(board.querySelectorAll('.fret-key'));
       hosts=keys.map(b=>b.parentElement);
     }else saved=session;
+    if(location.hash==='#ear-training')format='ear';
+    if(location.hash==='#fretboard'||location.hash==='#same-note')format='pitch';
     present(withSound,!saved);
   }
   function leave(){
@@ -194,6 +206,14 @@ function setupDegreeChain(){
     if(current().phase==='pass')model.next(current());
     save();
   }
+  formats.onclick=event=>{
+    const value=event.target.closest('[data-format]')?.dataset.format;
+    if(!value || value===format || current().phase==='pass')return;
+    format=value;
+    if(['#ear-training','#fretboard','#same-note'].includes(location.hash))history.replaceState(null,'','#degree-chain');
+    draw();
+    if(current().phase==='play')listen.click();
+  };
   picker.onchange=()=>{
     model.select(session,picker.value);
     present(true);
@@ -229,5 +249,20 @@ function setupDegreeChain(){
     hearPair(model.cells[q.from],model.cells[q.goal],listen,false,'起音',false);
   };
   nextButton.onclick=()=>current().phase==='play'?answer(null):advance();
-  return {enter,leave};
+  function record(){
+    let saved;
+    if(!session){
+      try{saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('noteMatchChain-v2'));}catch{}
+    }
+    const state=session || model.resume(saved);
+    const total=Object.values(state.tracks).reduce((sum,q)=>sum+q.total,0);
+    const q=model.active(state);
+    $('#chain-record').textContent='指板接龙 · '+(q.mode==='auto'?'动态难度':model.drills[model.modes.indexOf(q.mode)-1]+'专项');
+    $('#chain-completed').textContent=total+' 题';
+    $('#chain-difficulty').textContent=q.mode==='auto'?q.level+' / 5':'固定';
+    $('#chain-first').textContent=q.history.length?model.hits(q)+' / '+q.history.length:'—';
+    $('#chain-streak').textContent=q.bad===null?q.run:0;
+    $('#chain-review').textContent=model.insight(q) || '累计包含所有接龙题，首答统计当前模式最近 10 题。';
+  }
+  return {enter,leave,record};
 }
