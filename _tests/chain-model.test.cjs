@@ -30,6 +30,54 @@ test('All 78 × 78 degree labels use the exact register and standard tuning',()=
   assert.deepEqual(m.degree(m.index(6,0),m.index(1,12)),{num:1,octave:3});
 });
 
+test('Every visual band encodes only the requested geometry, including off-scale and edge cells',()=>{
+  const m=makeChain(guitar);
+  const marked=q=>m.bands(q).flatMap(({start,end})=>{
+    assert.equal(Math.floor(start/13),Math.floor(end/13));
+    return Array.from({length:end-start+1},(_,i)=>start+i);
+  });
+  for(const start of m.cells){
+    for(let route=0;route<=6;route++){
+      const q={from:start.i,goal:m.index(4,3),route,phase:'play'};
+      const visible=marked(q);
+      const expected=m.cells.filter(cell=>{
+        const s=Math.abs(cell.string-start.string);
+        return [!s,cell.fret===start.fret,s===1,s===2,false,false,cell.string===4][route];
+      }).map(c=>c.i);
+      assert.deepEqual(visible,expected);
+      assert.ok(!visible.length || visible.length>=6);
+      const other=route===6?m.index(4,9):m.index(6,0);
+      assert.deepEqual(marked({...q,goal:other}),expected);
+      for(const phase of ['pass','show'])assert.deepEqual(marked({...q,phase}),[]);
+    }
+  }
+});
+
+test('A voluntary peek is scoped to one prompt, earns a correct answer but no promotion, and schedules independent practice',()=>{
+  const m=makeChain(guitar,()=>0),s=m.create(),q=m.active(s);
+  right(m,q,500);
+  assert.equal(q.assisted,false);
+  assert.ok(m.peek(q));
+  assert.ok(m.peek(q));
+  const restored=m.active(m.resume(s));
+  assert.ok(restored.assisted);
+  m.submit(restored,restored.goal,500);
+  assert.equal(restored.nextLevel,3);
+  assert.equal(restored.run,2);
+  assert.deepEqual(restored.history,[true,true]);
+  assert.deepEqual(restored.pace,[]);
+  assert.equal(restored.weak.length,1);
+  assert.equal(m.peek(restored),false);
+  m.next(restored);
+  assert.equal(restored.assisted,false);
+  assert.equal(restored.weak[0].wait,2);
+  for(const route of [4,5]){
+    restored.route=route;
+    assert.equal(m.peek(restored),false);
+    assert.equal(restored.assisted,false);
+  }
+});
+
 test('Fast pairs and untimed triples promote. Two misses in three demote, with a fresh window',()=>{
   const m=makeChain(guitar);
   for(const level of [1,2,3,4,5]){
@@ -227,6 +275,9 @@ test('Every drill continues at the actual landing position through 1,200 questio
       routes.add(q.route);
       const allowed=m.solutions(q);
       assert.ok(allowed.includes(goal));
+      if(![4,5].includes(q.route)){
+        assert.ok(allowed.every(i=>m.bands(q).some(b=>b.start<=i && i<=b.end)));
+      }
       const picked=allowed[Math.floor(random()*allowed.length)];
       const strings=Math.abs(Math.floor(source/13)-Math.floor(picked/13));
       const frets=Math.abs(source%13-picked%13);

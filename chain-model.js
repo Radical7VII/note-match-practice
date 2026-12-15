@@ -68,9 +68,27 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
       (q.route===6?cells[i].string===cells[q.goal].string:fits(q.route,q.from,i));
   }
   const solutions=q=>cells.filter(p=>correct(q,p.i)).map(p=>p.i);
+  // A voluntary peek shows a whole string or fret, never a shortlist
+  // of playable answers. No radius, pitch, or register filtering here.
+  function bands(q){
+    if(q.phase!=='play'||q.route===4||q.route===5)return [];
+    const {string,fret}=cells[q.from];
+    const row=s=>({start:index(s,0),end:index(s,12)});
+    if(q.route===0)return [row(string)];
+    if(q.route===1)return [1,2,3,4,5,6].map(s=>({start:index(s,fret),end:index(s,fret)}));
+    if(q.route===6)return [row(cells[q.goal].string)];
+    const offset=q.route===2?1:2;
+    return [string-offset,string+offset].filter(s=>s>0&&s<=6).map(row);
+  }
+  function peek(q){
+    if(!bands(q).length)return false;
+    q.assisted=true;
+    return true;
+  }
   function prompt(q){
-    const text=['同一根弦，移动 1 或 2 品','同一品，换一根相邻弦','换一根弦，移动 1 或 2 品',
-      '隔一根弦，移动不超过 3 品','相差一个八度，弦不限','任选一根弦，注意八度','在 '+cells[q.goal].string+' 弦上找'];
+    const text=['同弦 · 移 1–2 品','同品 · 换邻弦','斜移 · 邻弦 1–2 品',
+      '隔一根弦 · 3 品内','相差八度 · 弦不限',
+      '全指板 · 注意八度','只在 '+cells[q.goal].string+' 弦'];
     return (q.review?(q.review.step?'隔天复习 · ':'再练 · '):'')+text[q.route];
   }
   function constraint(q){
@@ -148,6 +166,7 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     q.review=due||null;
     q.goal=pick(choices);
     q.bad=q.hit=null;
+    q.assisted=false;
     q.octaveMiss=false;
     q.phase='play';
     q.nextLevel=q.level;
@@ -219,12 +238,16 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     q.total++;
     q.history=q.history.concat(clean).slice(-10);
     q.run=clean?q.run+1:0;
-    if(q.mode==='auto'){
+    if(clean && q.assisted){
+      // A peek still earns positive feedback. It provides no evidence
+      // for raising or lowering the challenge on its own.
+      q.pace=[];
+    }else if(q.mode==='auto'){
       const result=adapt(q.level,q.pace,score);
       q.nextLevel=result.level;
       q.pace=result.pace;
     }
-    schedule(q,clean,elapsed);
+    schedule(q,clean && !q.assisted,elapsed);
     q.hit=i;
     q.phase=i===null?'show':'pass';
     return true;
@@ -295,13 +318,14 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
         delete q.last;
       }
       if(!valid(q,mode))continue;
+      q.assisted=q.assisted===true;
       session.tracks[mode]=q;
       if(q.phase==='pass')next(q);
     }
     if(!active(session))return create();
     return session;
   }
-  return {cells,index,levels,modes,drills,degree,address,prompt,constraint,correct,solutions,error,hits,skills,pending,gaps,
-    create,active,resume,submit,next,select,shift,adapt,rekey,questionNumber,paceLabel,insight};
+  return {cells,index,levels,modes,drills,degree,address,prompt,constraint,correct,solutions,error,hits,skills,pending,gaps,bands,
+    create,active,resume,submit,next,select,shift,adapt,rekey,questionNumber,paceLabel,insight,peek};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=makeChainModel;

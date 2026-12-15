@@ -1,3 +1,46 @@
+// The small direction sign and the shaded cells refer to the same motion.
+// The cells reflow with their frets. No pixel coordinates are cached.
+function drawChainGuide(model,q,enabled,sign,hosts){
+  const horizontal='M10 16H3l4-4M3 16l4 4M22 16h7l-4-4M29 16l-4 4';
+  const diagonal='M11 11 5 5m0 6V5h6M21 11l6-6m-6 0h6v6M11 21l-6 6m0-6v6h6M21 21l6 6m-6 0h6v-6';
+  const across='M16 10V3m-4 4 4-4 4 4M16 22v7m-4-4 4 4 4-4';
+  const jump='M10 8l6-5 6 5M10 13l6-5 6 5M10 19l6 5 6-5M10 24l6 5 6-5';
+  const octave='M11 9l5-5 5 5M11 23l5 5 5-5M16 13a3 2.4 0 1 0 .01 0m-.01 4.8a3 2.4 0 1 0 .01 0';
+  const anywhere='M11 5H5v6M21 5h6v6M5 21v6h6M21 27h6v-6';
+  const string='M4 8h24M4 24h24M3 16h26';
+  const svg=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const icon=svg('svg'),path=svg('path');
+  icon.setAttribute('viewBox','0 0 32 32');
+  path.setAttribute('d',[horizontal,across,diagonal,jump,octave,anywhere,string][q.route]);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke','currentColor');
+  path.setAttribute('stroke-width','2.3');
+  path.setAttribute('stroke-linecap','round');
+  path.setAttribute('stroke-linejoin','round');
+  icon.append(path);
+  if(q.route!==4){
+    const dot=svg('circle');
+    for(const a of ['cx','cy'])dot.setAttribute(a,16);
+    dot.setAttribute('r',q.route===3?'2.25':'3.2');
+    dot.setAttribute('fill','currentColor');
+    icon.append(dot);
+  }
+  sign.toggleAttribute('data-rotate',q.route!==4);
+  sign.replaceChildren(icon);
+  for(const host of hosts)host.querySelector('.chain-band')?.remove();
+  if(!enabled)return;
+  for(const {start,end} of model.bands(q)){
+    for(let i=start;i<=end;i++){
+      const band=document.createElement('span');
+      band.className='chain-band';
+      band.setAttribute('aria-hidden','true');
+      band.toggleAttribute('data-start',i===start);
+      band.toggleAttribute('data-end',i===end);
+      hosts[i].prepend(band);
+    }
+  }
+}
+
 // Submode of relative degrees. The shared fretboard already plays each
 // tapped string; only target playback and feedback are triggered here.
 function setupDegreeChain(){
@@ -6,7 +49,8 @@ function setupDegreeChain(){
   const board=$('#chain-board'), picker=$('#chain-mode'), listen=$('#chain-listen');
   const easier=$('#chain-easier'), harder=$('#chain-harder'), status=$('#chain-status');
   const title=$('#chain-title'), nextButton=$('#chain-next'), insight=$('#chain-insight');
-  let session,keys,startedAt=null,active=false;
+  const hints=$('#chain-hints'),sign=$('#chain-direction');
+  let session,keys,hosts,hintTimer,startedAt=null,active=false;
   const current=()=>model.active(session);
   const note=i=>model.degree(current().home,i);
   const symbol=i=>renderDegreeNumber(note(i).num,note(i).octave);
@@ -59,6 +103,15 @@ function setupDegreeChain(){
     insight.textContent=model.insight(q);
     insight.hidden=!insight.textContent;
   }
+  function displayGuide(show=false){
+    clearTimeout(hintTimer);
+    const q=current();
+    hints.hidden=!model.bands(q).length;
+    hints.textContent=show?'收起':q.assisted?'再看':'看范围';
+    hints.setAttribute('aria-pressed',String(show));
+    drawChainGuide(model,q,show,sign,hosts);
+    if(show)hintTimer=setTimeout(()=>displayGuide(),1800);
+  }
   function draw(){
     const q=current();
     const auto=q.mode==='auto',change=auto && q.bad===null && q.phase==='play';
@@ -74,7 +127,7 @@ function setupDegreeChain(){
     const shift=q.level===q.nextLevel?'':(q.level<q.nextLevel?' · 升至 ':' · 回到 ')+q.nextLevel+' 档';
     if(q.phase==='pass'){
       const praise=reward(model.cells[q.hit].midi,q.run);
-      status.textContent=(q.bad!==null?'找到了！':q.review?'复习答对了！':praise)+shift;
+      status.textContent=(q.bad!==null?'找到了！':q.assisted?'答对了，稍后再练':q.review?'复习答对了！':praise)+shift;
     }else if(q.phase==='show'){
       status.textContent='答案在 '+model.address(q.goal)+(model.solutions(q).length>1?' 等绿色位置':'')+shift;
     }else if(q.bad!==null){
@@ -83,6 +136,7 @@ function setupDegreeChain(){
     $('#chain-reminder').hidden=status.dataset.state!=='retry';
     $('#chain-reminder').textContent=model.constraint(q);
     drawBoard(q);
+    displayGuide();
     drawScore(q);
     save();
   }
@@ -124,6 +178,7 @@ function setupDegreeChain(){
       session=model.resume(saved);
       board.innerHTML=renderFretboard('接龙指板',null,{grading:true});
       keys=Array.from(board.querySelectorAll('.fret-key'));
+      hosts=keys.map(b=>b.parentElement);
     }else saved=session;
     present(withSound,!saved);
   }
@@ -131,6 +186,7 @@ function setupDegreeChain(){
     if(!active)return;
     active=false;
     clearTimeout(advanceTimer);
+    clearTimeout(hintTimer);
     interrupt();
     if(current().phase==='pass')model.next(current());
     save();
@@ -138,6 +194,12 @@ function setupDegreeChain(){
   picker.onchange=()=>{
     model.select(session,picker.value);
     present(true);
+  };
+  hints.onclick=()=>{
+    if(hints.getAttribute('aria-pressed')==='true')return displayGuide();
+    if(!model.peek(current()))return;
+    displayGuide(true);
+    save();
   };
   $('#chain-rekey').onclick=()=>{
     model.rekey(current());
