@@ -193,8 +193,6 @@ function setupDegreeChain(){
       keys=Array.from(board.querySelectorAll('.fret-key'));
       hosts=keys.map(b=>b.parentElement);
     }else saved=session;
-    if(location.hash==='#ear-training')format='ear';
-    if(location.hash==='#fretboard'||location.hash==='#same-note')format='pitch';
     present(withSound,!saved);
   }
   function leave(){
@@ -206,14 +204,14 @@ function setupDegreeChain(){
     if(current().phase==='pass')model.next(current());
     save();
   }
-  formats.onclick=event=>{
-    const value=event.target.closest('[data-format]')?.dataset.format;
-    if(!value || value===format || current().phase==='pass')return;
+  function setFormat(value,withSound=false){
+    if(!value || value===format)return;
     format=value;
-    if(['#ear-training','#fretboard','#same-note'].includes(location.hash))history.replaceState(null,'','#degree-chain');
+    if(!active || current().phase==='pass')return;
     draw();
-    if(current().phase==='play')listen.click();
-  };
+    if(withSound && current().phase==='play')listen.click();
+  }
+  formats.onclick=event=>setFormat(event.target.closest('button')?.dataset.format,true);
   picker.onchange=()=>{
     model.select(session,picker.value);
     present(true);
@@ -264,5 +262,5 @@ function setupDegreeChain(){
     $('#chain-streak').textContent=q.bad===null?q.run:0;
     $('#chain-review').textContent=model.insight(q) || '累计包含所有接龙题，首答统计当前模式最近 10 题。';
   }
-  return {enter,leave,record};
+  return {enter,leave,record,setFormat};
 }

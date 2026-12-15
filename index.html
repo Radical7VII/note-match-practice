@@ -349,7 +349,7 @@ document.documentElement.dataset.theme=activeTheme();
 <script src="./free-play.js?v=2"></script>
 <script src="./guitar-model.js?v=3"></script>
 <script src="./chain-model.js?v=5"></script>
-<script src="./chain.js?v=6"></script>
+<script src="./chain.js?v=7"></script>
 <script src="./caged.js?v=3"></script>
 <script src="./chords.js?v=2"></script>
 <script>
@@ -663,8 +663,17 @@ function selectModule(module,withSound=true){
   else if(lab)lab.enter(withSound);
   else if(solfege)newQuestion(withSound);
 }
+const retiredFormats=new Map([
+  ['#same-note','pitch'],['#fretboard','pitch'],['#ear-training','ear'],
+  ['#same-degree','degree'],['#octave-practice','degree'],['#relative-degrees','degree']
+]);
 function syncModule(withSound){
   // Retired bookmarks open the chain without overwriting its saved drill.
+  const format=retiredFormats.get(location.hash);
+  if(format){
+    history.replaceState(null,'','#degree-chain');
+    chain.setFormat(format);
+  }
   const module=location.hash==='#basics-review'?'solfege':
     moduleLinks.find(link=>link.hash===location.hash)?.dataset.module ?? 'chain';
   closePracticeMenu(module!==activeModule);
