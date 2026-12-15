@@ -1,5 +1,5 @@
-// A chain keeps its tonic for ten moves. Changing difficulty does not change
-// the key, the player's most recent landing point, or the score.
+// The tonic stays put until the player changes it. Only the performance
+// window rolls over; the chain itself has no round boundary.
 function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   const levels=['近邻','斜移','跨弦','跨八度','全指板'];
   const drills=['同弦','同品','斜移','跨弦','八度'];
@@ -20,6 +20,23 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   const validRoute=n=>Number.isInteger(n)&&n>=0&&n<=6;
   const active=session=>session.tracks[session.mode];
   const hits=q=>q.history.filter(Boolean).length;
+  const questionNumber=q=>q.total+Number(q.phase==='play');
+  function paceLabel(q){
+    const score=q.history.length<10?'一次答对 '+hits(q):'近 10 题首答 '+hits(q)*10+'%';
+    return score+' · 连对 '+(q.bad!==null?0:q.run);
+  }
+  function insight(q){
+    const parts=[];
+    const today=q.weak.filter(t=>t.step===0 || t.due<=now());
+    const later=q.weak.length-today.length;
+    if(today.length){
+      const counts=skills.map((_,i)=>today.filter(t=>t.route===i).length);
+      parts.push('多练'+skills[counts.indexOf(Math.max(...counts))],today.length+' 项待巩固');
+    }
+    if(q.recall.length)parts.push('隔天首答 '+q.recall.filter(Boolean).length+'/'+q.recall.length);
+    else if(later)parts.push(later+' 项隔天复习');
+    return parts.join(' · ');
+  }
   function degree(home,i){
     const diff=distance(home,i),octave=Math.floor(diff/12);
     return {num:steps.indexOf(diff-octave*12)+1,octave};
@@ -89,7 +106,7 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   }
   const sameSkill=(a,b)=>a.route===b.route && a.delta===b.delta;
   function pending(q){
-    return q.weak.filter(m=>m.due<=now() && m.wait===0);
+    return q.weak.filter(m=>m.due<=now() && m.wait<=0);
   }
   function choose(q,exclude=null){
     const fixed=modes.indexOf(q.mode)-1;
@@ -97,12 +114,13 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     // least one new question between reviews, even after a long break.
     const upcoming=q.weak.filter(m=>m.due<=now() && m.wait<=1 &&
       (fixed>=0 || q.level>=reviewFloor[m.route])).sort((a,b)=>a.wait-b.wait);
-    const ready=upcoming.filter(m=>m.wait===0 && reviewOptions(q,m).length);
-    // At the two ends of the neck a three-octave jump has just one
-    // possible fingering. Do not leave this item in the queue forever.
-    const due=exclude===null && !q.review && ready.find(m=>m.source!==q.from || Math.abs(m.delta)===36);
+    const ready=upcoming.filter(m=>m.wait<=0 && reviewOptions(q,m).length);
+    // Some jumps have only one starting square in this key. When the
+    // tonic no longer rotates, retry that square after extra spacing.
+    const due=exclude===null && !q.review && (ready.find(m=>m.source!==q.from) ||
+      ready.find(m=>m.wait<=-5));
     const options=fixed>=0?[fixed]:mix[q.level-1];
-    let route=due?.route ?? (q.history.length===0?options[0]:pick(options));
+    let route=due?.route ?? (q.previous===null?options[0]:pick(options));
     let choices=pool(q,route);
     if(!choices.length){
       route=options.find(r=>pool(q,r).length)??0;
@@ -117,12 +135,12 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     }else{
       const setup=upcoming[0];
       if(setup && !validCell(exclude)){
-        prefer(i=>i!==setup.source && reviewOptions({...q,from:i},setup).length);
+        prefer(i=>(i!==setup.source || setup.wait<=-5) && reviewOptions({...q,from:i},setup).length);
       }
       if(validCell(exclude))prefer(i=>distance(exclude,i)!==0);
       if(validCell(q.previous))prefer(i=>distance(q.previous,i)!==0);
       prefer(i=>!q.recent.includes(cells[i].midi));
-      if(q.history.length===0 && fixed===4)prefer(i=>distance(q.from,i)>0);
+      if(q.previous===null && fixed===4)prefer(i=>distance(q.from,i)>0);
       if(route===6 && random()<.55)prefer(i=>Math.abs(distance(q.from,i))>=15);
       if(route===5 && random()<.7)prefer(i=>Math.abs(distance(q.from,i))>12);
     }
@@ -137,10 +155,10 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   }
   function start(mode='auto',level=3,home=index(3,5)){
     return choose({mode,level,home,from:home,previous:null,recent:[],pace:[],history:[],weak:[],
-      misses:skills.map(()=>0),last:null,run:0,probe:null,recall:[]});
+      total:0,run:0,probe:null,recall:[]});
   }
   function create(){
-    return {version:2,mode:'auto',tracks:{auto:start()}};
+    return {version:3,mode:'auto',tracks:{auto:start()}};
   }
   // Sample only resolved questions. Many attempts on one note count as one
   // miss. An interruption or slow correct answer can never lower difficulty.
@@ -153,7 +171,9 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     return {level:next,pace:next===level?window:[]};
   }
   function schedule(q,clean,elapsed){
-    q.weak.forEach(m=>m.wait=Math.max(0,m.wait-1));
+    for(const m of q.weak){
+      if(m.due<=now())m.wait=Math.max(-5,m.wait-1);
+    }
     if(q.review){
       const step=q.review.step;
       if(step)q.recall=q.recall.concat(clean).slice(-10);
@@ -162,18 +182,25 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
         q.weak.push({...q.review,source:q.from,wait:0,step:step+1,due:now()+gaps[step]*day});
       }
     }else if(clean && q.mode==='auto'){
-      // A perfect round should still get one later transfer check. Give
+      // A long streak should still get an occasional transfer check. Give
       // priority to a considered answer, then to larger register changes.
       const delta=distance(q.from,q.goal);
       const rank=Math.abs(delta)+(Number.isFinite(elapsed) && elapsed>4000?40:0);
       if(!q.probe || rank>q.probe.rank)q.probe={route:q.route,delta,source:q.from,rank};
     }
+    if(clean && q.run%10===0 && q.probe){
+      if(q.weak.length<5 && !q.weak.some(m=>sameSkill(m,q.probe))){
+        const {route,delta,source}=q.probe;
+        q.weak.push({route,delta,source,wait:0,step:1,due:now()+day});
+      }
+      q.probe=null;
+    }
     if(!clean){
+      q.probe=null;
       const octave=q.octaveMiss && q.mode==='auto';
       const route=octave?4:q.route;
       const delta=octave?12*q.octaveMiss:distance(q.from,q.goal);
       const item={route,delta,source:q.from,wait:2,step:0,due:0};
-      q.misses[route]++;
       q.weak=q.weak.filter(m=>!sameSkill(m,item));
       q.weak.push(item);
       if(q.weak.length>20)q.weak.shift();
@@ -189,7 +216,8 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     }
     const clean=i!==null && q.bad===null;
     const score=clean?(elapsed>=0 && elapsed<=4000?2:1):0;
-    q.history.push(clean);
+    q.total++;
+    q.history=q.history.concat(clean).slice(-10);
     q.run=clean?q.run+1:0;
     if(q.mode==='auto'){
       const result=adapt(q.level,q.pace,score);
@@ -207,21 +235,14 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
     q.previous=q.from;
     q.from=q.hit??q.goal;
     q.recent=q.recent.concat(cells[q.previous].midi).slice(-4);
-    if(q.history.length===10){
-      const worst=Math.max(...q.misses);
-      q.last={score:hits(q),focus:worst?q.misses.indexOf(worst):null};
-      if(q.last.score===10 && q.probe && q.weak.length<5 && !q.weak.some(m=>sameSkill(m,q.probe))){
-        const {route,delta,source}=q.probe;
-        q.weak.push({route,delta,source,wait:0,step:1,due:now()+day});
-      }
-      q.probe=null;
-      q.home=q.from=root(q.mode==='auto'?q.level:2,q.home);
-      q.previous=null;
-      q.history=[];
-      q.misses=skills.map(()=>0);
-      q.recent=[];
-    }
     return choose(q);
+  }
+  function rekey(q){
+    if(q.phase!=='play' || q.bad!==null)return;
+    q.home=q.from=root(q.mode==='auto'?q.level:2,q.home);
+    q.previous=null;
+    q.recent=[];
+    choose(q);
   }
   function shift(q,by){
     if(q.mode!=='auto' || q.phase!=='play' || q.bad!==null || ![-1,1].includes(by))return;
@@ -240,9 +261,8 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
   }
   function valid(q,mode){
     const list=(arr,max,check)=>Array.isArray(arr)&&arr.length<=max&&arr.every(check);
-    const count=n=>Number.isInteger(n)&&n>=0&&n<=10;
     const item=m=>m && validRoute(m.route) && Number.isInteger(m.delta) && m.delta!==0 &&
-      Math.abs(m.delta)<=36 && validCell(m.source) && [0,1,2].includes(m.wait) &&
+      Math.abs(m.delta)<=36 && validCell(m.source) && Number.isInteger(m.wait) && m.wait>=-5 && m.wait<=2 &&
       [0,1,2,3].includes(m.step) && Number.isFinite(m.due);
     return !!q && q.mode===mode && validLevel(q.level) && validLevel(q.nextLevel) &&
       (mode==='auto'||modes.indexOf(mode)-1===q.route) &&
@@ -250,28 +270,38 @@ function makeChainModel({tuning,steps},random=Math.random,now=Date.now){
       [q.previous,q.bad,q.hit].every(i=>i===null||validCell(i)) && degree(q.home,q.from).num>0 &&
       degree(q.home,q.goal).num>0 && correct(q,q.goal) && ['play','pass','show'].includes(q.phase) &&
       (q.phase!=='pass'||correct(q,q.hit)) && (q.phase==='play'||q.history?.length>0) &&
-      list(q.history,q.phase==='play'?9:10,s=>typeof s==='boolean') &&
+      list(q.history,10,s=>typeof s==='boolean') &&
+      Number.isSafeInteger(q.total) && q.total>=q.history.length && q.total>=q.run &&
       list(q.pace,3,n=>[0,1,2].includes(n)) && list(q.recent,4,Number.isInteger) &&
       list(q.weak,20,item) && (q.review===null||item(q.review)) &&
       list(q.recall,10,s=>typeof s==='boolean') &&
       (q.probe===null || q.probe && validRoute(q.probe.route) && validCell(q.probe.source) &&
         Number.isInteger(q.probe.delta) && Number.isFinite(q.probe.rank)) &&
-      Number.isInteger(q.run) && q.run>=0 && [false,1,-1].includes(q.octaveMiss) &&
-      list(q.misses,skills.length,count) && q.misses.length===skills.length &&
-      (q.last===null||(q.last && count(q.last.score) && (q.last.focus===null||validRoute(q.last.focus))));
+      Number.isInteger(q.run) && q.run>=0 && [false,1,-1].includes(q.octaveMiss);
   }
   function resume(value){
-    if(!value || value.version!==2 || !modes.includes(value.mode) ||
-      !valid(value.tracks?.[value.mode],value.mode))return create();
-    const session={version:2,mode:value.mode,tracks:{}};
+    if(!value || ![2,3].includes(value.version) || !modes.includes(value.mode))return create();
+    const session={version:3,mode:value.mode,tracks:{}};
     for(const mode of modes){
-      if(!valid(value.tracks[mode],mode))continue;
-      const q=session.tracks[mode]=JSON.parse(JSON.stringify(value.tracks[mode]));
+      const stored=value.tracks?.[mode];
+      if(!stored)continue;
+      const q=JSON.parse(JSON.stringify(stored));
+      if(value.version===2 && Array.isArray(q?.history)){
+        // Legacy saves kept only the last completed round and current
+        // streak. Use the provable lower bound, never invent past hits.
+        const n=q.history.length;
+        q.total=n+10*Math.max(q.last?1:0,Math.ceil((q.run-n)/10));
+        delete q.misses;
+        delete q.last;
+      }
+      if(!valid(q,mode))continue;
+      session.tracks[mode]=q;
       if(q.phase==='pass')next(q);
     }
+    if(!active(session))return create();
     return session;
   }
   return {cells,index,levels,modes,drills,degree,address,prompt,constraint,correct,solutions,error,hits,skills,pending,gaps,
-    create,active,resume,submit,next,select,shift,adapt};
+    create,active,resume,submit,next,select,shift,adapt,rekey,questionNumber,paceLabel,insight};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=makeChainModel;

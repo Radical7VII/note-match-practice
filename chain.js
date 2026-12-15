@@ -2,7 +2,7 @@
 // tapped string; only target playback and feedback are triggered here.
 function setupDegreeChain(){
   const model=makeChainModel(guitarModel);
-  const key='noteMatchChain-v2';
+  const key='noteMatchChain-v3';
   const board=$('#chain-board'), picker=$('#chain-mode'), listen=$('#chain-listen');
   const easier=$('#chain-easier'), harder=$('#chain-harder'), status=$('#chain-status');
   const title=$('#chain-title'), nextButton=$('#chain-next'), insight=$('#chain-insight');
@@ -53,26 +53,11 @@ function setupDegreeChain(){
     });
   }
   function drawScore(q){
-    const n=q.history.length;
-    $('#chain-progress').textContent='第 '+Math.min(10,n+Number(q.phase==='play'))+' / 10 题';
-    $('#chain-pace').textContent='一次答对 '+model.hits(q)+' · 连对 '+(q.bad!==null?0:q.run);
-    $('#chain-track').replaceChildren(...Array.from({length:10},(_,i)=>{
-      const bar=document.createElement('span');
-      bar.dataset.step=i<n?(q.history[i]?'hit':'retry'):i===n?'current':'idle';
-      return bar;
-    }));
-    const parts=[];
-    if(q.last){
-      parts.push('上轮首答 '+q.last.score+'/10');
-      if(q.last.focus!==null)parts.push('多练'+model.skills[q.last.focus]);
-    }
-    const today=q.weak.filter(t=>t.step===0 || t.due<=Date.now()).length;
-    const later=q.weak.length-today;
-    if(today)parts.push(today+' 项待巩固');
-    if(q.recall.length)parts.push('隔天首答 '+q.recall.filter(Boolean).length+'/'+q.recall.length);
-    else if(later)parts.push(later+' 项隔天复习');
-    insight.hidden=!parts.length;
-    insight.textContent=parts.join(' · ');
+    $('#chain-progress').textContent='第 '+model.questionNumber(q)+' 题';
+    $('#chain-pace').textContent=model.paceLabel(q);
+    $('#chain-rekey').disabled=q.phase!=='play' || q.bad!==null;
+    insight.textContent=model.insight(q);
+    insight.hidden=!insight.textContent;
   }
   function draw(){
     const q=current();
@@ -135,7 +120,7 @@ function setupDegreeChain(){
     active=true;
     let saved;
     if(!session){
-      try{saved=JSON.parse(localStorage.getItem(key));}catch{}
+      try{saved=JSON.parse(localStorage.getItem(key)??localStorage.getItem('noteMatchChain-v2'));}catch{}
       session=model.resume(saved);
       board.innerHTML=renderFretboard('接龙指板',null,{grading:true});
       keys=Array.from(board.querySelectorAll('.fret-key'));
@@ -153,6 +138,11 @@ function setupDegreeChain(){
   picker.onchange=()=>{
     model.select(session,picker.value);
     present(true);
+  };
+  $('#chain-rekey').onclick=()=>{
+    model.rekey(current());
+    present(false);
+    listen.click();
   };
   for(const [button,by] of [[easier,-1],[harder,1]]){
     button.onclick=()=>{

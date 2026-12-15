@@ -218,10 +218,10 @@
 
 /* All three relative-degree drills share one entry in the practice menu. */
 #degree-modes { margin-bottom:16px; }
-.chain-options,.chain-level,.chain-task,.chain-brief,.chain-score,#chain-track {
+.chain-options,.chain-level,.chain-task,.chain-brief,.chain-summary,.chain-score,.chain-counter {
   display:flex; align-items:center; gap:10px;
 }
-.chain-options,.chain-task,.chain-score { justify-content:space-between; }
+.chain-task,.chain-summary { justify-content:space-between; }
 .chain-options { justify-content:flex-start; gap:16px; }
 #chain-mode {
   color:var(--ink); background:var(--page); font-weight:600; font-size:.92rem;
@@ -263,14 +263,14 @@
 #chain-board .fret-key:not(:empty) .degree-number { font-variant-numeric:tabular-nums; }
 #chain-board td.inlay:has(.degree-number)::after { display:none; }
 .chain-score,#chain-insight { color:var(--muted); font-size:.87rem; font-variant-numeric:tabular-nums; }
-.chain-score { margin-top:13px; }
+.chain-summary { margin-top:10px; }
+.chain-score { gap:8px 20px; flex-wrap:wrap; }
+.chain-counter { gap:6px; font-weight:600; white-space:nowrap; }
+.chain-counter [aria-hidden] { font-size:1.26rem; color:var(--accent); line-height:1; }
 #chain-pace { color:var(--accent-text); }
-#chain-track { margin-top:8px; gap:5px; }
-#chain-track span { height:5px; border-radius:9px; flex:1; background:var(--line); }
-#chain-track [data-step=hit] { background:var(--accent); }
-#chain-track [data-step=retry] { background:#d69b45; }
-#chain-track [data-step=current] { background:var(--accent-line); }
-#chain-insight { margin-top:10px; }
+#chain-rekey { min-height:44px; flex:none; font-size:.87rem; color:var(--accent-text); }
+#chain-rekey:disabled { color:var(--muted); opacity:.55; }
+#chain-insight { margin-top:5px; }
 @media(min-width:681px) {
   :root[data-neck=horizontal] .chain-brief { min-height:42px; padding-right:146px; }
   :root[data-neck=horizontal] #chain-board .board-tools { margin-top:-50px; }
@@ -295,8 +295,9 @@
   #chain-reminder { font-size:.78rem; margin-left:auto; }
   .chain-brief:has(#chain-reminder:not([hidden])) { gap:3px; font-size:.85rem; }
   .chain-score,#chain-insight { font-size:.8rem; }
-  .chain-score { margin-top:9px; }
-  #chain-track { margin-top:6px; gap:3px; }
+  .chain-summary { gap:6px; margin-top:7px; }
+  .chain-score { gap:4px 10px; }
+  #chain-rekey { padding-inline:9px; font-size:.8rem; }
   #chain-board .fret-key .degree-dots { line-height:3.5px; }
 }
 @media(max-width:365px) {

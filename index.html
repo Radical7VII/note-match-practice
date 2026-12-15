@@ -19,7 +19,7 @@ document.documentElement.dataset.theme=activeTheme();
 <link rel="stylesheet" href="./studio.css?v=3">
 <link rel="stylesheet" href="./fretboard.css?v=2">
 <link rel="stylesheet" href="./free-play.css?v=2">
-<link rel="stylesheet" href="./practice.css?v=3">
+<link rel="stylesheet" href="./practice.css?v=4">
 <header class="masthead shell">
   <div class="brand">
     <i data-icon="wave"></i><h1>音符对对碰</h1>
@@ -203,15 +203,22 @@ document.documentElement.dataset.theme=activeTheme();
     </div>
   </div>
   <div class="fretboard" id="chain-board"></div>
-  <div class="chain-score"><span id="chain-progress"></span><span id="chain-pace"></span></div>
-  <div id="chain-track" aria-hidden="true"></div>
-  <p id="chain-insight" hidden></p>
+  <div class="chain-summary">
+    <div>
+      <div class="chain-score">
+        <span class="chain-counter"><span aria-hidden="true">∞</span><span id="chain-progress"></span></span>
+        <span id="chain-pace"></span>
+      </div>
+      <p id="chain-insight" hidden></p>
+    </div>
+    <button type="button" id="chain-rekey">换主音</button>
+  </div>
   <details class="lab-guide">
     <summary><i data-icon="lamp"></i>接龙怎么玩，难度怎么变？</summary>
-    <p>金色的 1 是本轮主音，绿圈标出当前音。按题目点出目标音，下一题就从这里出发。数字上方或下方每个点分别表示升高或降低一个八度。</p>
+    <p>接龙没有题数上限。金色的 1 是主音，绿圈是当前音。点对目标音，下一题就从这里出发。数字上方或下方每个点分别表示升高或降低一个八度。</p>
     <p>连续两题都在 4 秒内一次答对，或连续三题一次答对，升一档。最近三题里有两题需要重试或跳过，降一档。升降档后重新计算。慢慢想也能升级。</p>
-    <p>点错可以继续找。按「继续」或空格会记一次错题、显示答案，再按一次换题。每十题换一个 1，难度保留。想集中练一种动作，可以改选固定专项。</p>
-    <p>错题至少隔两题，尽量换个起点练同一段音程。动态练习中如果看错八度点，会专练高低八度。复习一次答对，之后依次隔 1、3、7 天再考。全对的一轮也会抽一道隔天再练。</p>
+    <p>点错可以继续找。按「继续」或空格会记一次错题、显示答案，再按一次换题。想换调时点「换主音」，题号和难度都保留。想集中练一种动作，可以改选固定专项。</p>
+    <p>错题至少隔两题，尽量换个起点练同一段音程。动态练习中如果看错八度点，会专练高低八度。复习一次答对，之后依次隔 1、3、7 天再考。连续答对时也会抽题隔天再练。</p>
     <p>「隔天首答」记录最近十道跨天复习题里，你有几道一次就答对了。各专项独立保存进度，只存在当前浏览器里。</p>
   </details>
 </section>
@@ -368,8 +375,8 @@ document.documentElement.dataset.theme=activeTheme();
 <script src="./sound.js?v=2"></script>
 <script src="./free-play.js?v=2"></script>
 <script src="./guitar-model.js"></script>
-<script src="./chain-model.js"></script>
-<script src="./chain.js"></script>
+<script src="./chain-model.js?v=3"></script>
+<script src="./chain.js?v=3"></script>
 <script src="./caged.js?v=2"></script>
 <script src="./chords.js?v=2"></script>
 <script>

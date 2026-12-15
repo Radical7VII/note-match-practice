@@ -94,6 +94,7 @@ test('Missed moves return at another starting point after two other questions, t
   const m=makeChain(guitar,()=>0,()=>clock);
   let s=m.create(),q=m.active(s);
   const start=q.from,delta=interval(q),route=q.route;
+  const thisMove=item=>item?.route===route && item.delta===delta;
   m.submit(q,null);
   assert.equal(q.phase,'show');
   assert.equal(q.history[0],false);
@@ -110,23 +111,23 @@ test('Missed moves return at another starting point after two other questions, t
     assert.equal(interval(q),delta);
     right(m,q);
     clock+=days*day-1;
-    assert.equal(m.pending(q).length,0);
+    assert.equal(m.pending(q).some(thisMove),false);
     right(m,q);
-    assert.equal(q.review,null);
+    assert.equal(thisMove(q.review),false);
     clock+=1;
     s=m.resume(JSON.parse(JSON.stringify(s)));
     q=m.active(s);
-    assert.equal(m.pending(q).length,1);
-    for(let i=0;i<30&&!q.review;i++)right(m,q);
-    assert.ok(q.review);
+    assert.equal(m.pending(q).filter(thisMove).length,1);
+    for(let i=0;i<30&&!thisMove(q.review);i++)right(m,q);
+    assert.ok(thisMove(q.review));
     assert.match(m.prompt(q),/隔天复习/);
   }
   assert.equal(q.review.step,3);
   right(m,q);
-  assert.equal(q.weak.length,0);
+  assert.equal(q.weak.some(thisMove),false);
 });
 
-test('A perfect adaptive round picks one considered answer for a transfer check, including if interrupted',()=>{
+test('A ten-answer streak picks one considered answer for a transfer check without changing the key',()=>{
   let clock=0;
   const m=makeChain(guitar,generator(25),()=>clock);
   const s=m.create(),q=m.active(s);
@@ -135,7 +136,9 @@ test('A perfect adaptive round picks one considered answer for a transfer check,
   for(let i=1;i<10;i++)right(m,q,i===5?Infinity:1000);
   assert.equal(q.weak.length,1);
   assert.equal(q.weak[0].delta,delta);
-  assert.deepEqual(q.last,{score:10,focus:null});
+  assert.equal(m.hits(q),10);
+  assert.equal(m.questionNumber(q),11);
+  assert.equal(q.home,source);
   clock+=day;
   const back=m.active(m.resume(s));
   for(let k=0;k<40&&!back.review;k++)right(m,back,3000);
@@ -184,8 +187,10 @@ test('Practice switches and reloads preserve first tries and missed notes, with 
   m.select(s,'octave');
   const other=m.active(s);
   for(let i=0;i<35;i++)right(m,other,1);
-  assert.equal(other.history.length,5);
-  assert.deepEqual(other.last,{score:10,focus:null});
+  assert.equal(other.history.length,10);
+  assert.equal(other.total,35);
+  assert.equal(other.run,35);
+  assert.equal(m.questionNumber(other),36);
   m.select(s,'auto');
   assert.equal(q.bad,q.from);
   const landing=q.goal;
@@ -202,7 +207,7 @@ test('Practice switches and reloads preserve first tries and missed notes, with 
   }
 });
 
-test('All fixed drills and adaptive tiers remain playable over key changes, mixed errors and breaks',()=>{
+test('Every drill continues at the actual landing position through 1,200 questions and manual key changes',()=>{
   let clock=123;
   const random=generator(571),m=makeChain(guitar,random,()=>clock);
   for(const mode of m.modes){
@@ -213,7 +218,9 @@ test('All fixed drills and adaptive tiers remain playable over key changes, mixe
     for(let k=0;k<1200;k++){
       const home=q.home,source=q.from,goal=q.goal;
       if(mode!=='auto')assert.equal(q.route,m.modes.indexOf(mode)-1);
-      assert.equal(q.history.length,k%10);
+      assert.equal(m.questionNumber(q),k+1);
+      assert.equal(q.total,k);
+      assert.equal(q.history.length,Math.min(k,10));
       assert.notEqual(pitch(source),pitch(goal));
       assert.ok(m.degree(home,goal).num);
       registers.add(m.degree(home,goal).octave);
@@ -234,14 +241,20 @@ test('All fixed drills and adaptive tiers remain playable over key changes, mixe
       if(k%150<8 || random()<.13)m.submit(q,source);
       const skip=k%23===0;
       assert.ok(m.submit(q,skip?null:picked,5000*random()));
+      assert.equal(m.questionNumber(q),k+1);
       m.next(q);
-      if(k%10===9){
+      assert.equal(q.home,home);
+      assert.equal(q.from,skip?goal:picked);
+      assert.equal(m.questionNumber(q),k+2);
+      if(k%71===70){
+        const history=q.history.slice(),level=q.level,weak=structuredClone(q.weak);
+        m.rekey(q);
         assert.notEqual((pitch(q.home)-pitch(home))%12,0);
         assert.equal(q.from,q.home);
-        assert.ok(q.last.score<=10);
-      }else{
-        assert.equal(q.home,home);
-        assert.equal(q.from,skip?goal:picked);
+        assert.equal(q.level,level);
+        assert.equal(q.total,k+1);
+        assert.deepEqual(q.history,history);
+        assert.deepEqual(q.weak,weak);
       }
       if(k%17===0){
         clock+=day;
@@ -253,4 +266,56 @@ test('All fixed drills and adaptive tiers remain playable over key changes, mixe
       assert.ok(registers.size>=5);
     }
   }
+});
+
+test('Old partial rounds migrate without resetting the current prompt, mistakes, or delayed reviews',()=>{
+  const m=makeChain(guitar,generator(88));
+  const s=m.create(),q=m.active(s);
+  right(m,q,1000);
+  m.submit(q,null);
+  m.next(q);
+  m.submit(q,q.from);
+  const saved=structuredClone(s);
+  saved.version=2;
+  delete saved.tracks.auto.total;
+  saved.tracks.auto.last={score:8,focus:4};
+  saved.tracks.auto.misses=[0,0,0,1,0,0,0];
+  const migrated=m.resume(saved);
+  assert.equal(migrated.version,3);
+  assert.deepEqual(m.active(migrated),{...q,total:12});
+  assert.equal(m.questionNumber(m.active(migrated)),13);
+  assert.deepEqual(m.resume(migrated),migrated);
+});
+
+test('A three-octave jump with a unique fingering returns even without a new tonic',()=>{
+  const m=makeChain(guitar,generator(17));
+  const q=m.active(m.create());
+  q.level=5;
+  q.route=6;
+  q.from=m.index(6,0);
+  q.goal=m.index(1,12);
+  m.submit(q,null);
+  m.next(q);
+  for(let n=0;n<30 && !q.review;n++)right(m,q,3500);
+  assert.equal(q.review.delta,36);
+  assert.equal(q.from,m.index(6,0));
+  assert.equal(q.goal,m.index(1,12));
+  assert.ok(q.total>=8);
+});
+
+test('The first answer drops out of the rolling score only after the eleventh answer',()=>{
+  const m=makeChain(guitar,generator(87));
+  const s=m.create(),q=m.active(s);
+  m.submit(q,null);
+  m.next(q);
+  for(let i=0;i<9;i++)right(m,q);
+  assert.equal(m.hits(q),9);
+  assert.match(m.paceLabel(q),/90%/);
+  const sameHome=q.home,land=q.goal;
+  m.submit(q,land);
+  const restored=m.active(m.resume(s));
+  assert.equal(restored.home,sameHome);
+  assert.equal(restored.from,land);
+  assert.equal(m.questionNumber(restored),12);
+  assert.match(m.paceLabel(restored),/100%.*连对 10/);
 });
