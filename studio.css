@@ -1,5 +1,7 @@
 :root {
   color-scheme: light;
+  --tonic:#245bb2;
+  --on-tonic:white;
   --page:#fff;
   --ink:#192326;
   --muted:#5c696e;
@@ -21,6 +23,8 @@
 }
 :root[data-theme=dark] {
   color-scheme: dark;
+  --tonic:#91baff;
+  --on-tonic:#12253e;
   --page:#131819;
   --ink:#eef3f4;
   --muted:#abb8bc;
@@ -487,4 +491,11 @@ html:has(dialog[open]) { overflow:hidden; }
   }
   .modules section + section { margin-top:5px; }
   .modules h3 { line-height:1.2; }
+}
+
+.page-back { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin-right:var(--gap); color:var(--accent-text); text-decoration:none; font-weight:600; }
+.page-back [data-icon] { transform:rotate(180deg); }
+@media(max-width:480px) {
+  .page-back { min-width:44px; margin-right:4px; }
+  .page-back span { display:none; }
 }
