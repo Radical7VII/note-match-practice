@@ -13,6 +13,8 @@
 #scale-dial .dial-row {display:flex;align-items:center;justify-content:space-between;gap:6px}
 #scale-dial select {font:inherit;font-weight:600;background:var(--surface);border:1px solid var(--edge);border-radius:10px;padding:9px;min-width:0;flex:1}
 #scale-dial svg {display:block;width:min(100%,min(58dvh,500px));margin:8px auto;touch-action:none;user-select:none;cursor:grab;fill:var(--ink);font:600 15px system-ui}
+#scale-dial svg:focus {outline:none}
+#scale-dial svg:focus-visible > g > circle:last-of-type {stroke:var(--accent);stroke-width:2;stroke-dasharray:4 4}
 #scale-dial svg:active {cursor:grabbing}
 #scale-dial output {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px 0;touch-action:pan-y pinch-zoom;user-select:none}
 #scale-dial output button {background:var(--surface);display:block;padding:6px 0;min-width:0;border-radius:8px;font-size:16px;overflow:hidden;touch-action:pan-y pinch-zoom;cursor:grab}
