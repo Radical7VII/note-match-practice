@@ -45,7 +45,7 @@ function prepareSamples(){
 function unlockAudio(){
   const Audio=window.AudioContext || window.webkitAudioContext;
   if(!Audio)throw Error('Web Audio unavailable');
-  audio ??= new Audio({latencyHint:'interactive'});
+  if(!audio || audio.state==='closed')audio=new Audio({latencyHint:'interactive'});
   return audio.state==='running'?Promise.resolve():audio.resume();
 }
 function warmUp(){
@@ -136,6 +136,15 @@ async function playStrings(positions,{spacing=0,duration=sampleDuration,level=1,
     if(request===audioRequest)document.getElementById('audio-error').hidden=false;
     return false;
   }
+}
+// Call directly from the preview gesture, including after a mobile interruption.
+async function previewPitch(midi){
+  try{
+    if(typeof navigator!=='undefined' && navigator.audioSession)
+      navigator.audioSession.type='playback';
+  }catch{ /* Optional on WebKit. */ }
+  const ok=await playStrings([pitchPosition(midi)],{duration:1.3});
+  return ok && audio.state==='running';
 }
 function playFret(string,fret,duration=sampleDuration,transpose=0,light=true){
   return playStrings([{string,fret,transpose}],{duration,onPick:light?()=>studio.strike(string,fret):null});
