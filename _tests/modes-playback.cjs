@@ -35,13 +35,19 @@ for(let i=0;i<12;i++){
  get('svg').onpointermove(p)
  get('svg').onpointerup(p);await check(48+i)
 }
-for(let m=0;m<7;m++){
+const scales=[
+ [0,2,4,5,7,9,11],[0,2,4,5,7,9,10],[0,2,4,6,7,9,11],
+ [0,2,3,5,7,9,10],[0,2,3,5,7,8,10],[0,1,3,5,7,8,10],
+ [0,1,3,5,6,8,10],[0,2,4,7,9],[0,3,5,7,10],[0,3,5,6,7,10]
+]
+for(let m=0;m<scales.length;m++){
  get('select').selectedIndex=m;get('select').onchange()
  for(let r=0;r<12;r++){
+ assert.deepStrictEqual([...get('output').innerHTML.matchAll(/data-midi="(\d+)"/g)].map(x=>Number(x[1])-48-r),scales[m])
  for(const [,midi] of get('output').innerHTML.matchAll(/data-midi="(\d+)"/g)){
  get('output').onclick({target:{closest:()=>({dataset:{midi},lastChild:{}})}});await check(+midi)
  }
  btn[1].onclick()
  }}
- console.log('601 playback checks passed')
+ console.log('793 playback checks passed')
 })()
