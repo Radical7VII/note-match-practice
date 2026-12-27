@@ -24,6 +24,7 @@ async function check(midi){
 }
 ;(async()=>{
 const center={pointerId:1,button:0,clientX:180,clientY:180}
+assert.equal((get('svg').innerHTML.match(/data-pitch=/g)||[]).length,12)
 get('svg').onpointerdown(center)
 get('svg').onpointerup(center)
 await check(48)
