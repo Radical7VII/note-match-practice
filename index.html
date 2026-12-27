@@ -56,6 +56,7 @@ document.documentElement.dataset.theme=activeTheme();
       </a>
     </section>
   </nav>
+  <button id="open-scale">◎　调式轮盘</button>
 </dialog>
 <main class="shell">
 <div id="practice-view" tabindex="-1">
@@ -1097,4 +1098,123 @@ const chain=setupDegreeChain();
 const labs={caged:setupCaged(),chords:setupChords()};
 syncModule(false);
 </script>
+<style>
+#open-scale {width:100%;margin-top:8px;background:var(--accent-soft);color:var(--accent-text)}
+#scale-dial {margin:auto;width:min(94vw,460px);max-height:94dvh;padding:16px;border:1px solid var(--edge);border-radius:22px;background:var(--page);color:var(--ink);text-align:center}
+#scale-dial::backdrop {background:#091e2380}
+#scale-dial .dial-row {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#scale-dial select {font:inherit;font-weight:600;background:var(--surface);border:1px solid var(--edge);border-radius:10px;padding:9px;min-width:0;flex:1}
+#scale-dial svg {display:block;width:min(100%,49dvh);margin:8px auto;touch-action:none;user-select:none;cursor:grab;fill:var(--ink);font:600 15px system-ui}
+#scale-dial svg:active {cursor:grabbing}
+#scale-dial output {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px 0}
+#scale-dial output button {background:var(--surface);display:block;padding:6px 0;min-width:0;border-radius:8px;font-size:16px}
+#scale-dial output button:first-child {background:#245bb2;color:white}
+#scale-dial output small {display:block;color:inherit;font-size:12px;font-weight:450}
+#scale-dial p {font-size:13px;color:var(--muted);margin:6px 0 12px}
+</style>
+<dialog id="scale-dial" aria-label="调式轮盘">
+  <div class="dial-row"><strong>调式轮盘</strong><button aria-label="关闭调式轮盘">关闭</button></div>
+  <svg viewBox="-180 -180 360 360" tabindex="0" role="slider" aria-label="主音" aria-valuemin="0" aria-valuemax="11"></svg>
+  <div class="dial-row"><button aria-label="降低半音">−</button><select aria-label="更换调式盘"></select><button aria-label="升高半音">＋</button></div>
+  <output></output><div role="status" style="font-size:14px;color:var(--accent-text)">蓝圈是主音</div>
+  <p>拖动绿盘换主音，轻点盘面或下方音名试听。<br>切换调式，主音不动，七个孔重新排列。</p>
+</dialog>
+<script>
+(()=>{
+  const box=document.querySelector('#scale-dial');
+  const svg=box.querySelector('svg'), select=box.querySelector('select');
+  const [close,prev,next]=box.querySelectorAll('button');
+  const labels='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.split(' ');
+  const modes=['Ionian · 自然大调','Dorian · 多利亚','Phrygian · 弗里几亚','Lydian · 利底亚','Mixolydian · 混合利底亚','Aeolian · 自然小调','Locrian · 洛克里亚'];
+  modes.forEach(name=>select.add(new Option(name)));
+  const major=[0,2,4,5,7,9,11], letters='CDEFGAB';
+  const mod=n=>(n%12+12)%12;
+  
+  let angle=0, drag=null, root=0;
+  function render(){
+    root=mod(Math.round(angle/30));
+    const m=select.selectedIndex;
+    const steps=major.map((_,i)=>mod(major[(i+m)%7]-major[m]));
+    // Advance one letter per degree, even across enharmonic spellings.
+    const tonic=labels[root].split('/')[ [1,3,8,10].includes(root) && !([1,3,8].includes(root) && [1,2,5,6].includes(m))?1:0 ];
+    const notes=steps.map((s,i)=>{
+      const j=(letters.indexOf(tonic[0])+i)%7;
+      const delta=mod(root+s-major[j]+6)-6;
+      return letters[j]+(delta<0?'♭':'♯').repeat(Math.abs(delta));
+    });
+    const pos=(i,r)=>'rotate('+i*30+') translate(0 '+(-r)+') rotate('+(-i*30)+')';
+    const circle=(r,fill)=>'<circle r="'+r+'" fill="'+fill+'"/>';
+    status.textContent='蓝圈是主音';
+    const name=modes[m].split(' ')[0];
+    svg.setAttribute('aria-valuenow',root);
+    svg.setAttribute('aria-valuetext',tonic+' '+name);
+    svg.innerHTML='<g text-anchor="middle" dominant-baseline="central">'+
+      circle(178,'var(--surface)')+circle(143,'var(--page)')+
+      labels.map((n,i)=>'<text transform="'+pos(i,160)+'" font-size="'+(n.length>1?12:16)+'" fill="'+(i===root?'var(--accent-text)':'var(--ink)')+'">'+n+'</text>').join('')+
+      '<g transform="rotate('+angle+')">'+circle(139,'var(--accent-soft)')+
+      Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" d="M0 -138v'+(i%5?4:8)+'" stroke="var(--accent-line)"/>').join('')+
+      steps.map((s,i)=>'<g transform="rotate('+s*30+') translate(0 -106)">'+
+        circle(22,i?'var(--accent)':'#245bb2')+circle(18,'var(--page)')+
+        '<text y="32" transform="rotate('+(-angle-s*30)+' 0 32)" font-size="12">'+(i+1)+'</text></g>').join('')+
+      '<path d="M-6 -130L0 -140L6 -130Z" fill="#245bb2"/></g>'+
+      labels.map((n,i)=>'<text transform="'+pos(i,106)+'" fill="'+(steps.includes(mod(i-root))?'var(--ink)':'var(--muted)')+'" font-size="14">'+(n.split('/').at(-1))+'</text>').join('')+
+      circle(60,'var(--page)')+'<text y="-12" font-size="31">'+tonic+'</text><text y="19" fill="var(--accent-text)">'+name+'</text></g>';
+    box.querySelector('output').innerHTML=notes.map((n,i)=>'<button data-midi="'+(48+root+steps[i])+'"><small>'+['1','♭2','2','♭3','3','4',i===3?'♯4':'♭5','5','♭6','6','♭7','7'][steps[i]]+'</small>'+n+'</button>').join('');
+  }
+  const status=box.querySelector('[role=status]');
+  let request=0;
+  async function hear(midi,label){
+    const id=++request;
+    status.textContent='♪ '+label;
+    const ok=await playStrings([pitchPosition(midi)],{duration:1.3});
+    if(!ok && request===id)status.textContent='未能播放，请检查网络后再试';
+  }
+  box.querySelector('output').onclick=e=>{
+    const key=e.target.closest('[data-midi]');
+    if(key)hear(Number(key.dataset.midi),key.lastChild.textContent);
+  };
+  function set(n){angle=mod(n)*30;render()}
+  function point(e){
+    const b=svg.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+    return {a:Math.atan2(x,-y)*180/Math.PI,r:Math.hypot(x,y)*360/b.width};
+  }
+  svg.onpointerdown=e=>{
+    const p=point(e);
+    if(drag||e.button!==0||p.r<60||p.r>179)return;
+    drag={id:e.pointerId,last:p.a,start:angle,travel:0};
+    svg.setPointerCapture(e.pointerId);
+  };
+  svg.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const p=point(e);
+    if(p.r<35)return;
+    const d=(p.a-drag.last+540)%360-180;
+    drag.last=p.a;drag.travel+=Math.abs(d);angle+=d;
+    if(drag.travel>=3)render();
+  };
+  svg.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return;
+    if(drag.travel<3){
+      const pitch=mod(Math.round(drag.last/30));
+      set(drag.start/30);
+      hear(48+root+mod(pitch-root),labels[pitch]);
+    }else set(root);
+    drag=null;
+  };
+  svg.onlostpointercapture=e=>{
+    if(drag?.id===e.pointerId){set(drag.start/30);drag=null}
+  };
+  svg.onkeydown=e=>{
+    const n=({ArrowUp:root+1,ArrowRight:root+1,ArrowLeft:root-1,ArrowDown:root-1,Home:0,End:11})[e.key];
+    if(n!==undefined){e.preventDefault();set(n)}
+  };
+  box.addEventListener('keydown',e=>e.stopPropagation());
+  prev.onclick=()=>set(root-1);
+  next.onclick=()=>set(root+1);
+  select.onchange=render;
+  close.onclick=()=>box.close();
+  document.querySelector('#open-scale').onclick=()=>{render();box.showModal()};
+})();
+</script>
 </html>
+
