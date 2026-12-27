@@ -4,58 +4,51 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>调式轮盘 · 音符对对碰</title>
 <meta name="theme-color" content="#f5f6f2">
-<script>
-const themeKey='noteMatchTheme';
-const systemTheme=matchMedia('(prefers-color-scheme: dark)');
-let chosenTheme;
-try{
-  const saved=localStorage.getItem(themeKey);
-  if(saved==='light' || saved==='dark')chosenTheme=saved;
-}catch{}
-const activeTheme=()=>chosenTheme ?? (systemTheme.matches?'dark':'light');
-document.documentElement.dataset.theme=activeTheme();
-</script>
+<script src="./theme.js?v=1"></script>
 <link rel="icon" href="./note.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./studio.css?v=4">
+<link rel="stylesheet" href="./studio.css?v=5">
 <style>
 #scale-dial {margin:auto;width:min(100%,560px);padding:20px 16px 36px;text-align:center}
-#scale-dial h1 {font-size:1.25rem}
-#scale-dial a {color:var(--accent-text);text-decoration:none;font-weight:600;padding:10px 0}
+#scale-dial [role=status] {font-size:.9rem;color:var(--accent-text)}
 #scale-dial .dial-row {display:flex;align-items:center;justify-content:space-between;gap:6px}
 #scale-dial select {font:inherit;font-weight:600;background:var(--surface);border:1px solid var(--edge);border-radius:10px;padding:9px;min-width:0;flex:1}
 #scale-dial svg {display:block;width:min(100%,min(58dvh,500px));margin:8px auto;touch-action:none;user-select:none;cursor:grab;fill:var(--ink);font:600 15px system-ui}
 #scale-dial svg:active {cursor:grabbing}
 #scale-dial output {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px 0}
 #scale-dial output button {background:var(--surface);display:block;padding:6px 0;min-width:0;border-radius:8px;font-size:16px}
-#scale-dial output button:first-child {background:#245bb2;color:white}
+#scale-dial output button:first-child {background:var(--tonic);color:var(--on-tonic)}
 #scale-dial output small {display:block;color:inherit;font-size:12px;font-weight:450}
 #scale-dial p {font-size:13px;color:var(--muted);margin:6px 0 12px}
 </style>
+<header class="masthead shell">
+  <a class="page-back" href="./" aria-label="返回音符对对碰"><i data-icon="arrow"></i><span>音符对对碰</span></a>
+  <h1>调式轮盘</h1>
+  <div class="site-actions">
+    <button id="theme-toggle" type="button" aria-label="切换主题"><i data-icon="moon"></i><i data-icon="sun"></i></button>
+  </div>
+</header>
 <main id="scale-dial" aria-label="调式轮盘">
-  <div class="dial-row"><a href="./">← 音符对对碰</a><h1>调式轮盘</h1></div>
   <svg viewBox="-180 -180 360 360" tabindex="0" role="slider" aria-label="主音" aria-valuemin="0" aria-valuemax="11"></svg>
   <div class="dial-row"><button aria-label="降低半音">−</button><select aria-label="更换调式盘"></select><button aria-label="升高半音">＋</button></div>
-  <output></output><div role="status" style="font-size:14px;color:var(--accent-text)">蓝圈是主音</div>
+  <output></output><div role="status">蓝圈是主音</div>
   <p>拖动绿盘换主音，轻点盘面或下方音名试听。<br>切换调式，主音不动，七个孔重新排列。</p>
 </main>
 <div id="audio-error" hidden>吉他采样加载失败</div>
+<script src="./studio.js?v=4"></script>
 <script src="./guitar-model.js?v=3"></script>
-<script>
-// Shared lookup tables used by sound.js for pitch and sample selection.
-const degreePositions=guitarModel.neck;
-const frets=Array.from({length:13},(_,i)=>i);
-</script>
-<script src="./sound.js?v=2"></script>
+
+<script src="./sound.js?v=3"></script>
 <script>
 (()=>{
+  setupTheme();
   const box=document.querySelector('#scale-dial');
   const svg=box.querySelector('svg'), select=box.querySelector('select');
   const [prev,next]=box.querySelectorAll('button');
   const labels='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.split(' ');
   const modes=['Ionian · 自然大调','Dorian · 多利亚','Phrygian · 弗里几亚','Lydian · 利底亚','Mixolydian · 混合利底亚','Aeolian · 自然小调','Locrian · 洛克里亚'];
   modes.forEach(name=>select.add(new Option(name)));
-  const major=[0,2,4,5,7,9,11], letters='CDEFGAB';
-  const mod=n=>(n%12+12)%12;
+  const major=guitarModel.steps, letters='CDEFGAB';
+  const mod=guitarModel.pc;
   
   let angle=0, drag=null, root=0;
   function render(){
@@ -81,9 +74,9 @@ const frets=Array.from({length:13},(_,i)=>i);
       '<g transform="rotate('+angle+')">'+circle(139,'var(--accent-soft)')+
       Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" d="M0 -138v'+(i%5?4:8)+'" stroke="var(--accent-line)"/>').join('')+
       steps.map((s,i)=>'<g transform="rotate('+s*30+') translate(0 -106)">'+
-        circle(22,i?'var(--accent)':'#245bb2')+circle(18,'var(--page)')+
+        circle(22,i?'var(--accent)':'var(--tonic)')+circle(18,'var(--page)')+
         '<text y="32" transform="rotate('+(-angle-s*30)+' 0 32)" font-size="12">'+(i+1)+'</text></g>').join('')+
-      '<path d="M-6 -130L0 -140L6 -130Z" fill="#245bb2"/></g>'+
+      '<path d="M-6 -130L0 -140L6 -130Z" fill="var(--tonic)"/></g>'+
       labels.map((n,i)=>'<text transform="'+pos(i,106)+'" fill="'+(steps.includes(mod(i-root))?'var(--ink)':'var(--muted)')+'" font-size="14">'+(n.split('/').at(-1))+'</text>').join('')+
       circle(60,'var(--page)')+'<text y="-12" font-size="31">'+tonic+'</text><text y="19" fill="var(--accent-text)">'+name+'</text></g>';
     box.querySelector('output').innerHTML=notes.map((n,i)=>'<button data-midi="'+(48+root+steps[i])+'"><small>'+['1','♭2','2','♭3','3','4',i===3?'♯4':'♭5','5','♭6','6','♭7','7'][steps[i]]+'</small>'+n+'</button>').join('');
