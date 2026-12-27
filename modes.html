@@ -16,7 +16,7 @@
 #scale-dial svg:focus {outline:none}
 #scale-dial svg:focus-visible > g > circle:last-of-type {stroke:var(--accent);stroke-width:2;stroke-dasharray:4 4}
 #scale-dial svg:active {cursor:grabbing}
-#scale-dial output {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px 0;touch-action:pan-y pinch-zoom;user-select:none}
+#scale-dial output {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin:10px 0;touch-action:pan-y pinch-zoom;user-select:none}
 #scale-dial output button {background:var(--surface);display:block;padding:6px 0;min-width:0;border-radius:8px;font-size:16px;overflow:hidden;touch-action:pan-y pinch-zoom;cursor:grab}
 #scale-dial output:active button {cursor:grabbing;transform:none}
 #scale-dial output span {position:relative;display:block;line-height:1.5;transform:translateX(var(--slide))}
@@ -52,8 +52,19 @@
   const svg=box.querySelector('svg'), select=box.querySelector('select');
   const [prev,next]=box.querySelectorAll('button');
   const labels='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.split(' ');
-  const modes=['Ionian · 自然大调','Dorian · 多利亚','Phrygian · 弗里几亚','Lydian · 利底亚','Mixolydian · 混合利底亚','Aeolian · 自然小调','Locrian · 洛克里亚'];
-  modes.forEach(name=>select.add(new Option(name)));
+  const modes=[
+    ['Ionian · 自然大调','1 2 3 4 5 6 7'],
+    ['Mixolydian · 混合利底亚','1 2 3 4 5 6 ♭7'],
+    ['Lydian · 利底亚','1 2 3 ♯4 5 6 7'],
+    ['Dorian · 多利亚','1 2 ♭3 4 5 6 ♭7'],
+    ['Aeolian · 自然小调','1 2 ♭3 4 5 ♭6 ♭7'],
+    ['Phrygian · 弗里几亚','1 ♭2 ♭3 4 5 ♭6 ♭7'],
+    ['Locrian · 洛克里亚','1 ♭2 ♭3 4 ♭5 ♭6 ♭7'],
+    ['Major Pentatonic Scale · 大调五声音阶','1 2 3 5 6','大调五声'],
+    ['Minor Pentatonic Scale · 小调五声音阶','1 ♭3 4 5 ♭7','小调五声'],
+    ['Blues Scale · 布鲁斯音阶','1 ♭3 4 ♭5 5 ♭7','布鲁斯']
+  ];
+  modes.forEach(([name])=>select.add(new Option(name)));
   const major=guitarModel.steps, letters='CDEFGAB';
   const mod=guitarModel.pc;
   
@@ -61,13 +72,15 @@
   let angle=0, drag=null, root=0, swipe=null;
   function render(){
     root=mod(Math.round(angle/30));
-    const m=select.selectedIndex;
-    const steps=major.map((_,i)=>mod(major[(i+m)%7]-major[m]));
-    // Advance one letter per degree, even across enharmonic spellings.
+    const [title,formula,shortName]=modes[select.selectedIndex];
+    const degrees=formula.split(' ');
+    // Scale degree determines letter spelling even for skipped or repeated degrees.
+    const offsets=degrees.map(d=>Number(d.slice(-1))-1);
+    const steps=degrees.map((d,i)=>major[offsets[i]]+(d[0]==='♭'?-1:d[0]==='♯'?1:0));
     function spelling(pitch){
-      const tonic=labels[pitch].split('/')[ [1,3,8,10].includes(pitch) && !([1,3,8].includes(pitch) && [1,2,5,6].includes(m))?1:0 ];
+      const tonic=labels[pitch].split('/')[ [1,3,8,10].includes(pitch) && !([1,3,8].includes(pitch) && degrees.includes('♭3'))?1:0 ];
       return steps.map((s,i)=>{
-        const j=(letters.indexOf(tonic[0])+i)%7;
+        const j=(letters.indexOf(tonic[0])+offsets[i])%7;
         const delta=mod(pitch+s-major[j]+6)-6;
         return letters[j]+(delta<0?'♭':'♯').repeat(Math.abs(delta));
       });
@@ -76,7 +89,7 @@
     const pos=(i,r)=>'rotate('+i*30+') translate(0 '+(-r)+') rotate('+(-i*30)+')';
     const circle=(r,fill)=>'<circle r="'+r+'" fill="'+fill+'"/>';
     status.textContent='蓝圈是主音';
-    const name=modes[m].split(' ')[0];
+    const name=shortName||title.split(' ')[0];
     svg.setAttribute('aria-valuenow',root);
     svg.setAttribute('aria-valuetext',tonic+' '+name);
     svg.innerHTML='<g text-anchor="middle" dominant-baseline="central">'+
@@ -84,7 +97,7 @@
       Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" d="M0 -175v'+(i%5?4:8)+'" stroke="var(--accent-line)"/>').join('')+
       steps.map((s,i)=>'<g transform="rotate('+s*30+') translate(0 -131)">'+
         circle(27,i?'var(--accent)':'var(--tonic)')+circle(23,'var(--page)')+
-        '<text y="41" transform="rotate('+(-angle-s*30)+' 0 41)" font-size="14">'+(i+1)+'</text></g>').join('')+
+        '<text y="41" transform="rotate('+(-angle-s*30)+' 0 41)" font-size="14">'+degrees[i]+'</text></g>').join('')+
       '<path d="M-7 -161L0 -174L7 -161Z" fill="var(--tonic)"/></g>'+
       labels.map((n,i)=>{
         const degree=steps.indexOf(mod(i-root));
@@ -96,10 +109,9 @@
     // One rolling chromatic strip per degree. Keep degree numbers stationary.
     const offset=100*(Math.round(angle/30)-angle/30);
     const left=spelling(mod(root-1)), right=spelling(mod(root+1));
-    const degrees=['1','♭2','2','♭3','3','4',steps[3]===6?'♯4':'♭5','5','♭6','6','♭7','7'];
     strip.innerHTML=notes.map((n,i)=>
-      '<button data-midi="'+(48+root+steps[i])+'" aria-label="'+degrees[steps[i]]+' 级 '+n+'">'+
-      '<small>'+degrees[steps[i]]+'</small><span style="--slide:'+offset+'%" data-prev="'+left[i]+'" data-next="'+right[i]+'">'+n+'</span></button>'
+      '<button data-midi="'+(48+root+steps[i])+'" aria-label="'+degrees[i]+' 级 '+n+'">'+
+      '<small>'+degrees[i]+'</small><span style="--slide:'+offset+'%" data-prev="'+left[i]+'" data-next="'+right[i]+'">'+n+'</span></button>'
     ).join('');
   }
   const status=box.querySelector('[role=status]');
@@ -128,7 +140,7 @@
     const delta=e.deltaX || (e.shiftKey?e.deltaY:0);
     if(!delta || (!e.shiftKey && Math.abs(delta)<Math.abs(e.deltaY)))return;
     e.preventDefault();
-    const width=strip.getBoundingClientRect().width/7;
+    const width=strip.getBoundingClientRect().width/strip.children.length;
     angle+=30*(e.deltaMode?Math.sign(delta):delta/width);
     render();
     clearTimeout(scrollEnd);
@@ -139,7 +151,7 @@
     if(drag||swipe||e.button!==0)return;
     const key=e.target.closest("[data-midi]");
     swipe={key,id:e.pointerId,start:angle,x:e.clientX,y:e.clientY,
-      width:strip.getBoundingClientRect().width/7,moved:false};
+      width:strip.getBoundingClientRect().width/strip.children.length,moved:false};
     strip.setPointerCapture(e.pointerId);
   };
   strip.onpointermove=e=>{
@@ -218,4 +230,3 @@
 })();
 </script>
 </html>
-
