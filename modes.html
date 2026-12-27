@@ -40,12 +40,16 @@ document.documentElement.dataset.theme=activeTheme();
 </main>
 <div id="audio-error" hidden>吉他采样加载失败</div>
 <script src="./guitar-model.js?v=3"></script>
+<script>
+// Shared lookup tables used by sound.js for pitch and sample selection.
+const degreePositions=guitarModel.neck;
+const frets=Array.from({length:13},(_,i)=>i);
+</script>
 <script src="./sound.js?v=2"></script>
 <script>
 (()=>{
   const box=document.querySelector('#scale-dial');
   const svg=box.querySelector('svg'), select=box.querySelector('select');
-  const degreePositions=guitarModel.neck;
   const [prev,next]=box.querySelectorAll('button');
   const labels='C C♯/D♭ D D♯/E♭ E F F♯/G♭ G G♯/A♭ A A♯/B♭ B'.split(' ');
   const modes=['Ionian · 自然大调','Dorian · 多利亚','Phrygian · 弗里几亚','Lydian · 利底亚','Mixolydian · 混合利底亚','Aeolian · 自然小调','Locrian · 洛克里亚'];
