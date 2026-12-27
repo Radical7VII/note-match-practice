@@ -69,15 +69,18 @@
     svg.setAttribute('aria-valuenow',root);
     svg.setAttribute('aria-valuetext',tonic+' '+name);
     svg.innerHTML='<g text-anchor="middle" dominant-baseline="central">'+
-      circle(178,'var(--surface)')+circle(143,'var(--page)')+
-      labels.map((n,i)=>'<text transform="'+pos(i,160)+'" font-size="'+(n.length>1?12:16)+'" fill="'+(i===root?'var(--accent-text)':'var(--ink)')+'">'+n+'</text>').join('')+
-      '<g transform="rotate('+angle+')">'+circle(139,'var(--accent-soft)')+
-      Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" d="M0 -138v'+(i%5?4:8)+'" stroke="var(--accent-line)"/>').join('')+
-      steps.map((s,i)=>'<g transform="rotate('+s*30+') translate(0 -106)">'+
-        circle(22,i?'var(--accent)':'var(--tonic)')+circle(18,'var(--page)')+
-        '<text y="32" transform="rotate('+(-angle-s*30)+' 0 32)" font-size="12">'+(i+1)+'</text></g>').join('')+
-      '<path d="M-6 -130L0 -140L6 -130Z" fill="var(--tonic)"/></g>'+
-      labels.map((n,i)=>'<text transform="'+pos(i,106)+'" fill="'+(steps.includes(mod(i-root))?'var(--ink)':'var(--muted)')+'" font-size="14">'+(n.split('/').at(-1))+'</text>').join('')+
+      '<g transform="rotate('+angle+')">'+circle(177,'var(--accent-soft)')+
+      Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" d="M0 -175v'+(i%5?4:8)+'" stroke="var(--accent-line)"/>').join('')+
+      steps.map((s,i)=>'<g transform="rotate('+s*30+') translate(0 -131)">'+
+        circle(27,i?'var(--accent)':'var(--tonic)')+circle(23,'var(--page)')+
+        '<text y="41" transform="rotate('+(-angle-s*30)+' 0 41)" font-size="14">'+(i+1)+'</text></g>').join('')+
+      '<path d="M-7 -161L0 -174L7 -161Z" fill="var(--tonic)"/></g>'+
+      labels.map((n,i)=>{
+        const degree=steps.indexOf(mod(i-root));
+        const label=degree<0?guitarModel.keys[i]:notes[degree];
+        const color=degree<0?'var(--muted)':'var(--ink)';
+        return '<text data-pitch="'+i+'" transform="'+pos(i,131)+'" fill="'+color+'" font-size="17">'+label+'</text>';
+      }).join('')+
       circle(60,'var(--page)')+'<text y="-12" font-size="31">'+tonic+'</text><text y="19" fill="var(--accent-text)">'+name+'</text></g>';
     box.querySelector('output').innerHTML=notes.map((n,i)=>'<button data-midi="'+(48+root+steps[i])+'"><small>'+['1','♭2','2','♭3','3','4',i===3?'♯4':'♭5','5','♭6','6','♭7','7'][steps[i]]+'</small>'+n+'</button>').join('');
   }
