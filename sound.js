@@ -2,6 +2,7 @@
 // by string, then fret. Preserve the original take for each position.
 let audio, guitarBytes, guitarBuffer, voice, audioRequest=0;
 const sampleDuration=1.5;
+const samplesPerString=13; // Audio file layout, independent of the displayed frets.
 const sampleGain=[];
 const soundingStrings=new Set(), pluckTimers=new Set();
 let nextSound, effectBus;
@@ -86,8 +87,8 @@ function scheduleString(samples,position,start,duration,level){
   const {string,fret,transpose=0}=position;
   // The connected CAGED cycle ends as far up as fret 16. Move the same
   // string's 12th-fret recording for these four notes, never the next string.
-  const recorded=Math.min(fret,frets.length-1);
-  const slot=(string-1)*frets.length+recorded;
+  const recorded=Math.min(fret,samplesPerString-1);
+  const slot=(string-1)*samplesPerString+recorded;
   const rate=2**((transpose+fret-recorded)/12);
   const length=Math.min(duration,sampleDuration/rate);
   const end=start+length;
@@ -147,7 +148,7 @@ function playVoicing(positions,arpeggio=false,onPick){
 // selected octave outside the 0–12 range needs a transposed boundary sample.
 function pitchPosition(midi,preferred){
   const inRange=Math.min(76,Math.max(40,midi));
-  const choices=degreePositions.filter(p=>p.midi===inRange);
+  const choices=guitarModel.neck.filter(p=>p.midi===inRange);
   const p=choices.find(p=>p.string===preferred) || choices[0];
   return inRange===midi?p:{...p,midi,transpose:midi-inRange};
 }
