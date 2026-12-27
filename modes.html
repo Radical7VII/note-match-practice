@@ -31,13 +31,13 @@
   <svg viewBox="-180 -180 360 360" tabindex="0" role="slider" aria-label="主音" aria-valuemin="0" aria-valuemax="11"></svg>
   <div class="dial-row"><button aria-label="降低半音">−</button><select aria-label="更换调式盘"></select><button aria-label="升高半音">＋</button></div>
   <output></output><div role="status">蓝圈是主音</div>
-  <p>拖动绿盘换主音，轻点盘面或下方音名试听。<br>切换调式，主音不动，七个孔重新排列。</p>
+  <p>拖动绿盘换主音，点中心听主音，点音名试听。<br>切换调式，主音不动，七个孔重新排列。</p>
 </main>
 <div id="audio-error" hidden>吉他采样加载失败</div>
 <script src="./studio.js?v=4"></script>
 <script src="./guitar-model.js?v=3"></script>
 
-<script src="./sound.js?v=3"></script>
+<script src="./sound.js?v=4"></script>
 <script>
 (()=>{
   setupTheme();
@@ -85,9 +85,16 @@
   let request=0;
   async function hear(midi,label){
     const id=++request;
-    status.textContent='♪ '+label;
-    const ok=await playStrings([pitchPosition(midi)],{duration:1.3});
-    if(!ok && request===id)status.textContent='未能播放，请检查网络后再试';
+    status.textContent='正在加载 '+label+'…';
+    const pending=setTimeout(()=>{
+      if(id===request)status.textContent='音频尚未启动，请再点一次音名';
+    },3000);
+    try{
+      const ok=await previewPitch(midi);
+      if(id===request)status.textContent=ok?'♪ '+label:'音频未启动，请再次点击';
+    }catch{
+      if(id===request)status.textContent='播放失败，请刷新页面重试';
+    }finally{ clearTimeout(pending); }
   }
   box.querySelector('output').onclick=e=>{
     const key=e.target.closest('[data-midi]');
@@ -100,23 +107,24 @@
   }
   svg.onpointerdown=e=>{
     const p=point(e);
-    if(drag||e.button!==0||p.r<60||p.r>179)return;
-    drag={id:e.pointerId,last:p.a,start:angle,travel:0};
+    if(drag||e.button!==0||p.r>180)return;
+    drag={id:e.pointerId,last:p.a,press:p.a,start:angle,x:e.clientX,y:e.clientY,center:p.r<60,moved:false};
     svg.setPointerCapture(e.pointerId);
   };
   svg.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
+    if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<10)return;
+    drag.moved=true;
     const p=point(e);
-    if(p.r<35)return;
+    if(drag.center || p.r<35)return;
     const d=(p.a-drag.last+540)%360-180;
-    drag.last=p.a;drag.travel+=Math.abs(d);angle+=d;
-    if(drag.travel>=3)render();
+    drag.last=p.a;angle+=d;
+    render();
   };
   svg.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
-    if(drag.travel<3){
-      const pitch=mod(Math.round(drag.last/30));
-      set(drag.start/30);
+    if(!drag.moved){
+      const pitch=drag.center?root:mod(Math.round(drag.press/30));
       hear(48+root+mod(pitch-root),labels[pitch]);
     }else set(root);
     drag=null;
@@ -125,6 +133,11 @@
     if(drag?.id===e.pointerId){set(drag.start/30);drag=null}
   };
   svg.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      if(!e.repeat)hear(48+root,labels[root]);
+      return;
+    }
     const n=({ArrowUp:root+1,ArrowRight:root+1,ArrowLeft:root-1,ArrowDown:root-1,Home:0,End:11})[e.key];
     if(n!==undefined){e.preventDefault();set(n)}
   };
